@@ -120,6 +120,7 @@ export default function Settings(_: AppProps) {
           <Toggle label="Dividends" checked={s.notifyDividends} onChange={(v) => set('notifyDividends', v)} />
           <Toggle label="Major news" hint="Only for stocks you hold or watch, plus economy-wide stories." checked={s.notifyNews} onChange={(v) => set('notifyNews', v)} />
           <Toggle label="Banners" hint="Show alerts at the top of the screen. Inbox always keeps them." checked={s.banners} onChange={(v) => set('banners', v)} />
+          <Toggle label="Daily market brief" hint="One summary of the Jot market each market day." checked={s.notifyBrief !== false} onChange={(v) => set('notifyBrief', v)} />
           <Toggle label="Season ending reminder" hint="One heads-up 24 hours before the Sunday reset." checked={s.notifySeason !== false} onChange={(v) => set('notifySeason', v)} />
           <Toggle label="Quiet hours (10pm–8am)" checked={s.quietHours} onChange={(v) => set('quietHours', v)} />
         </div>

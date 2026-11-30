@@ -166,7 +166,13 @@ try {
     await page.goto(`${BASE}play/#/app/settings`); // same document: hash navigation, no splash
     await page.getByRole('button', { name: /End this week now/ }).click();
     await page.getByRole('button', { name: 'End week' }).click();
-    await page.goto(`${BASE}play/#/app/richlist/archive`);
+    const recap = page.getByRole('dialog', { name: /Weekly Champion|#\d+ of \d+/ });
+    await recap.waitFor({ timeout: 10000 });
+    await recap.getByText('Biggest splurge').waitFor();
+    await recap.getByText("THE REPUBLIC'S HONOURS").waitFor();
+    await shot(page, '17-season-recap');
+    await recap.getByRole('button', { name: 'See the Hall of Fame' }).click();
+    await page.getByText('Weekly honours').waitFor();
     await page.getByText('Hall of Fame · your seasons').waitFor();
     await page.getByText(/Collection: 24-Karat Gold Chain/).waitFor();
     await shot(page, '15-archive');

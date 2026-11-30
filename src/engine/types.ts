@@ -35,7 +35,7 @@ export type MarketEventKind =
   | 'rumor' | 'rumor_confirmed' | 'rumor_denied'
   | 'sector_boom' | 'supply_disruption'
   | 'macro_rate_cut' | 'macro_rate_hike' | 'macro_gdp_beat' | 'macro_gdp_miss' | 'macro_gold_rush' | 'macro_tax_hike' | 'ipo'
-  | 'regime_change' | 'dividend' | 'circuit_halt' | 'daily_brief';
+  | 'regime_change' | 'dividend' | 'circuit_halt' | 'daily_brief' | 'season_awards';
 
 export interface MarketEvent {
   id: string;
@@ -156,6 +156,7 @@ export interface PlayerSettings {
   banners: boolean;
   quietHours: boolean;
   notifySeason?: boolean;
+  notifyBrief?: boolean;
 }
 
 export interface Player {
@@ -206,7 +207,14 @@ export interface ArchivedSeason {
   possessions: { itemId: string; name: string; pricePaid: Minor }[];
   topHoldings: { ticker: string; qty: number; value: Minor }[];
   trades: number;
+  /** Recap extras (optional for seasons archived before they existed). */
+  bestTrade?: { ticker: string; pnl: Minor } | null;
+  biggestPurchase?: { itemId: string; name: string; price: Minor } | null;
 }
+
+export type AwardId = 'tycoon' | 'famous' | 'trade' | 'spender' | 'active';
+export interface Award { id: AwardId; title: string; winnerId: string; winnerName: string; isPlayer: boolean; value: number }
+export interface SeasonAwards { seasonId: string; awards: Award[] }
 
 export interface RivalHolding { ticker: string; qty: number }
 export interface Rival {
@@ -247,6 +255,7 @@ export interface RemoteData {
   audit: { ok: boolean; journal?: number; cached?: number };
   serverOffsetMs: number;
   leagues?: League[];
+  awards?: SeasonAwards[];
 }
 
 export interface GameState {
@@ -265,4 +274,6 @@ export interface GameState {
   idempotency: Record<string, { at: number; result: unknown }>;
   idSeq: number;
   remote?: RemoteData;
+  /** Weekly awards for recent seasons (local demo; online uses remote.awards). */
+  awards?: SeasonAwards[];
 }

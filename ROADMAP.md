@@ -36,6 +36,7 @@ Each phase ends with a milestone report and an approval gate.
 - [x] Friend leagues (invite codes & links)
 - [x] Price alerts and 24 h season reminder
 - [x] Server rate limits on orders and purchases
+- [x] Sunday reset as an event: recap screen, weekly honours + Times story, daily market brief
 - [ ] 50 companies, 100 goods; balance across thousands of seasons
 - [ ] Optional web push with explicit opt-in
 - [ ] Limit orders (if approved); depreciation/condition (if approved)

@@ -11,7 +11,7 @@ import { articleFor } from './news';
 import { createRivals, rebalanceRivals } from './rivals';
 import { seasonFor } from './season';
 import { buyItem, sellItem, type StoreResult } from './store';
-import type { AppNotification, ArchivedSeason, Avatar, GameState, InventoryItem, LeaderRow, Player, PlayerSettings } from './types';
+import type { AppNotification, ArchivedSeason, Avatar, Award, AwardId, GameState, InventoryItem, LeaderRow, NewsArticle, Player, PlayerSettings } from './types';
 export type { LeaderRow } from './types';
 import { playerNetWorth, rivalNetWorth } from './valuation';
 
@@ -19,7 +19,7 @@ export const NEWS_CAP = 250;
 export const NOTIFICATION_CAP = 100;
 export const DEFAULT_SETTINGS: PlayerSettings = {
   wallpaper: 'gold-coast', textScale: 1, reducedMotion: 'system',
-  notifyFills: true, notifyNews: true, notifyDividends: true, banners: true, quietHours: false, notifySeason: true,
+  notifyFills: true, notifyNews: true, notifyDividends: true, banners: true, quietHours: false, notifySeason: true, notifyBrief: true,
 };
 
 export interface CreateOptions { config?: Partial<EconomyConfig>; warmupTicks?: number }
@@ -88,6 +88,9 @@ function runTick(state: GameState, at: number, opts: { quiet?: boolean } = {}) {
     const art = articleFor(e, state.seed, state.market, state.config);
     if (!art) continue;
     state.news.unshift(art);
+    if (!opts.quiet && p && art.eventKind === 'daily_brief' && p.settings.notifyBrief !== false) {
+      notify(state, { at, kind: 'news', title: 'Daily Market Brief', body: art.headline, link: `/app/times/article/${art.id}` });
+    }
     if (!opts.quiet && p && art.major && p.settings.notifyNews) {
       const relevant = art.tickers.filter((t) => p.positions[t] || p.watchlist.includes(t));
       if (relevant.length || art.section === 'economy') {
@@ -307,10 +310,66 @@ export function rank(rows: LeaderRow[], by: 'netWorth' | 'returnPct' | 'fame'): 
  * results and possessions, destroy leftover cash explicitly, then start a fresh, equal season.
  * Lifetime achievements, titles and history persist. Idempotent per season id.
  */
+export const AWARD_TITLES: Record<AwardId, string> = {
+  tycoon: 'Top Tycoon', famous: 'Most Famous', trade: 'Best Trade', spender: 'Biggest Spender', active: 'Busiest Trader',
+};
+
+function bestTradeOf(p: Player): { ticker: string; pnl: Minor } | null {
+  let best: { ticker: string; pnl: Minor } | null = null;
+  for (const e of p.executions) if (e.realizedPnl !== undefined && e.realizedPnl > 0 && (!best || e.realizedPnl > best.pnl)) best = { ticker: e.ticker, pnl: e.realizedPnl };
+  return best;
+}
+
+function biggestPurchaseOf(p: Player): { itemId: string; name: string; price: Minor } | null {
+  const top = [...p.inventory].sort((a, b) => b.pricePaid - a.pricePaid)[0];
+  return top ? { itemId: top.itemId, name: CATALOG_BY_ID[top.itemId]?.name ?? top.itemId, price: top.pricePaid } : null;
+}
+
+/** The week's honours across everyone in the season (citizen + demo rivals locally), plus a Times story. */
+function awardSeason(state: GameState, cutoff: number) {
+  const p = state.player!;
+  const rows = leaderboard(state);
+  const spend = (id: string) => (id === p.id
+    ? state.ledger.txs.filter((t) => t.kind === 'purchase').reduce((s, t) => s - (t.entries.find((e) => e.account === cashAccount(p.id))?.amount ?? 0), 0)
+    : state.rivals.find((r) => r.id === id)?.items.reduce((s, it) => s + (CATALOG_BY_ID[it]?.price ?? 0), 0) ?? 0);
+  const awards: Award[] = [];
+  const add = (id: AwardId, row: LeaderRow | undefined, value: number) => {
+    if (row && value > 0) awards.push({ id, title: AWARD_TITLES[id], winnerId: row.id, winnerName: row.name, isPlayer: row.isPlayer, value });
+  };
+  const top = rank(rows, 'netWorth')[0];
+  add('tycoon', top, top?.netWorth ?? 0);
+  const famous = rank(rows, 'fame')[0];
+  add('famous', famous, famous?.fame ?? 0);
+  const bt = bestTradeOf(p);
+  if (bt) add('trade', rows.find((r) => r.isPlayer), bt.pnl);
+  const spender = [...rows].sort((a, b) => spend(b.id) - spend(a.id))[0];
+  add('spender', spender, spender ? spend(spender.id) : 0);
+  if (!awards.length) return;
+  state.awards = [{ seasonId: state.season.id, awards }, ...(state.awards ?? [])].slice(0, 6);
+  for (const a of awards) if (a.isPlayer) notify(state, { at: cutoff, kind: 'achievement', title: `You won ${a.title}!`, body: `Season ${state.season.id} honours.`, link: '/app/richlist/archive' });
+  state.news.unshift(awardsArticle(state.season.id, awards, state.market.tick, cutoff));
+}
+
+export function awardsArticle(seasonId: string, awards: Award[], tick: number, at: number): NewsArticle {
+  const by = (id: AwardId) => awards.find((a) => a.id === id);
+  const fmt = (a: Award) => (a.id === 'famous' ? `★ ${a.value.toLocaleString('en-US')}` : a.id === 'active' ? `${a.value} trades` : formatPenn(a.value, { compact: true }));
+  const champ = by('tycoon');
+  return {
+    id: `art_awards_${seasonId}`, tick, at, label: 'brief', section: 'markets', eventKind: 'season_awards', major: true, tickers: [],
+    headline: champ ? `Weekly Champion crowned: ${champ.winnerName} tops the Rich List` : `Season ${seasonId} closes`,
+    dek: `Season ${seasonId} is in the books. The Republic salutes its winners — and a fresh week begins, with everyone starting equal.`,
+    body: [
+      ...awards.map((a) => `${a.title}: ${a.winnerName} (${fmt(a)}).`),
+      'Fortunes reset at midnight. Glory, however, is forever: trophies and titles stay in the Hall of Fame.',
+    ],
+  };
+}
+
 export function rolloverSeason(state: GameState, cutoff: number) {
   const old = state.season;
   if (cutoff < old.endMs) return;
   const p = state.player;
+  if (p) awardSeason(state, cutoff);
   if (p) {
     const active = p.tradesCount > 0 || p.inventory.length > 0 || Object.keys(p.positions).length > 0;
     const rows = leaderboard(state);
@@ -333,6 +392,8 @@ export function rolloverSeason(state: GameState, cutoff: number) {
         topHoldings: Object.values(p.positions).map((pos) => ({ ticker: pos.ticker, qty: pos.qty, value: pos.qty * state.market.companies[pos.ticker].price }))
           .sort((a, b) => b.value - a.value).slice(0, 5),
         trades: p.tradesCount,
+        bestTrade: bestTradeOf(p),
+        biggestPurchase: biggestPurchaseOf(p),
       };
       state.archive.unshift(archived);
       unlock(state, 'season_done', cutoff);

@@ -30,7 +30,7 @@ export default function RichList({ sub }: AppProps) {
       {tab === 'week' && <Weekly />}
       {tab === 'friends' && <Friends joinCode={sub[0] === 'join' ? sub[1] : undefined} />}
       {tab === 'records' && <Records />}
-      {tab === 'archive' && <Archive />}
+      {tab === 'archive' && <><Honours /><Archive /></>}
     </div>
   );
 }
@@ -213,6 +213,31 @@ function Records() {
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+function Honours() {
+  const { state } = useGame();
+  const all = state.remote?.awards ?? state.awards ?? [];
+  if (all.length === 0) return null;
+  return (
+    <div className="section">
+      <h2 className="section-title">Weekly honours</h2>
+      {all.slice(0, 4).map((s) => (
+        <div key={s.seasonId} className="card" style={{ marginBottom: 10 }}>
+          <strong>{s.seasonId}</strong>
+          <ul className="list" style={{ marginTop: 4 }}>
+            {s.awards.map((a) => (
+              <li key={a.id} className="row" style={{ cursor: 'default', padding: '8px 0' }}>
+                <Icon name="trophy" size={18} style={{ color: 'var(--gold-400)' }} />
+                <span className="grow"><span className="t1" style={{ display: 'block' }}>{a.title}</span><span className="t2" style={{ display: 'block' }}>{a.winnerName}{a.isPlayer ? ' (you)' : ''}</span></span>
+                <span className="num">{a.id === 'famous' ? `★ ${a.value.toLocaleString()}` : a.id === 'active' ? `${a.value} trades` : formatPenn(a.value, { compact: true })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }

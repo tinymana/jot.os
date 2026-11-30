@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0] — 2026-11-30 — The Sunday reset as an event
+### Added
+- **Season recap screen** shown once after each reset: rank, final net worth, return, fame, trophies, best trade, biggest splurge, top holding, and the week's honours.
+- **Weekly honours** across all citizens: Top Tycoon, Most Famous, Best Trade, Biggest Spender, Busiest Trader — stored on the server, winners notified, a Jottonia Times story ("Weekly Champion crowned…"), and a **Weekly honours** section in the Rich List Hall.
+- **Daily Market Brief** notification once per market day (Citizen ID → Notifications to turn off).
+
 ## [0.4.0] — 2026-11-30
 ### Changed
 - **Currency renamed Penn → Spenn, symbol Ꞩ** (S with an oblique stroke). Every price, the Bank, notifications and server messages now read e.g. Ꞩ1,000,000. The laurel emblem and favicon are a stroked S. Money-related puns updated (Spenn-Sign Cufflinks, Eau de Spenn, Spenn Punch, Platinum Spenn Account); place names (Penn Street, Penn Avenue, Tower of Penn) kept.

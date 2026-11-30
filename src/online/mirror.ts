@@ -7,7 +7,7 @@ import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
 import { DEFAULT_SETTINGS } from '../engine/game';
 import type {
   AppNotification, ArchivedSeason, Avatar, Candle, CompanyMarket, Execution, GameState, InventoryItem, League, LeaderRow,
-  LedgerTx, NewsArticle, Player, PriceAlert, Regime, SeasonInfo,
+  LedgerTx, NewsArticle, Player, PriceAlert, Regime, SeasonAwards, SeasonInfo,
 } from '../engine/types';
 
 export interface Snapshot {
@@ -124,6 +124,10 @@ export function applyMe(s: GameState, me: Me): void {
 
 export function applyLeagues(s: GameState, leagues: League[]): void {
   s.remote = { ...(s.remote ?? emptyMirror().remote!), leagues: leagues.map((l) => ({ ...l, members: l.members.map((m) => ({ ...m, netWorth: Number(m.netWorth) })) })) };
+}
+
+export function applyAwards(s: GameState, awards: SeasonAwards[]): void {
+  s.remote = { ...(s.remote ?? emptyMirror().remote!), awards: awards.map((a) => ({ ...a, awards: a.awards.map((x) => ({ ...x, value: Number(x.value) })) })) };
 }
 
 export function applyLeaderboard(s: GameState, rows: LeaderRow[]): void {

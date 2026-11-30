@@ -6,6 +6,7 @@ import { useGame } from './game';
 import { useNav } from './nav';
 import { APP_BY_ID, APPS, type AppDef } from './registry';
 import { useCustomWallpaper } from './wallpaper';
+import { SeasonRecap } from './SeasonRecap';
 
 const KEEP_ALIVE = 4;
 
@@ -272,6 +273,7 @@ export function Shell() {
         })}
       </div>
       <Banner />
+      <SeasonRecap />
       {nc && <NotificationCenter onClose={() => setNc(false)} />}
       {switcher && (
         <Switcher recents={recents} onClose={() => setSwitcher(false)}

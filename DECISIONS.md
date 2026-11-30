@@ -19,6 +19,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | A-011 | Standing approval for Supabase migrations and deploys to the JotOS backend. | Creative director, 2026-11-30 |
 | A-012 | Website published on GitHub Pages from the `gh-pages` branch (built by GitHub Actions). | Creative director, 2026-11-30 |
 | A-013 | Currency renamed **Penn → Spenn**, symbol **Ꞩ** (U+A7A8, S with oblique stroke) — supersedes P-014. Place names (Penn Street/Avenue, Tower of Penn) unchanged. Glyph supplied by a Noto Sans/Serif subset because the main fonts lack it. | Creative director, 2026-11-30 |
+| A-014 | Custom SMTP email sender configured in Supabase (lifts the built-in ~2 emails/hour limit; Supabase's default custom-SMTP limit is 30/hour, adjustable under Auth → Rate Limits). | Creative director, 2026-11-30 |
 
 ## Proposed (in use as reversible defaults — please approve, amend or reject)
 | ID | Decision | Default | Rationale / alternatives |
@@ -57,7 +58,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | C-001 | Use the supplied lock screen as the start screen instead of the Neon splash | Swipe-up lock screen, default; supplied art slot at `src/assets/lockscreen.*` |
 | C-002 | Let players put their own picture as the phone background | Device-local photo wallpaper in Citizen ID (not uploaded; no moderation needed) |
 
-| C-003 | Friend hit "email rate limit exceeded" on sign-in | Guest play (anonymous auth, upgradeable to email); recommend custom SMTP for scale |
+| C-003 | Friend hit "email rate limit exceeded" on sign-in | Guest play (anonymous auth, upgradeable to email); custom SMTP since configured (A-014) |
 
 | C-004 | "League sounds weird — make it more VIP List" | Player-facing rename: League → VIP List, invite code → VIP pass, Friends tab → VIP |
 
