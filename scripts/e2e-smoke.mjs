@@ -1,0 +1,196 @@
+/**
+ * End-to-end smoke test of the vertical-slice loop + screenshots.
+ * Usage: npm run build && npm run e2e   (uses the pre-installed Playwright/Chromium; set BASE_URL to skip the built-in server)
+ */
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+const OUT = 'screenshots';
+mkdirSync(OUT, { recursive: true });
+
+let server;
+let BASE = process.env.BASE_URL;
+if (!BASE) {
+  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '4319', '--strictPort'], { stdio: 'pipe' });
+  await new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('preview server did not start')), 20000);
+    server.stdout.on('data', (d) => { if (String(d).includes('4319')) { clearTimeout(t); res(); } });
+  });
+  BASE = 'http://localhost:4319/';
+}
+
+const errors = [];
+const results = [];
+let current;
+const step = async (name, fn) => {
+  try { await fn(); results.push(`✓ ${name}`); } catch (e) {
+    results.push(`✗ ${name}: ${e.message.split('\n').slice(0, 3).join(' | ')}`);
+    await current?.screenshot({ path: `${OUT}/FAILED.png` }).catch(() => {});
+    if (process.env.DEBUG) console.log(current.url(), await current.getByRole('button', { name: /Gold/ }).count(), await current.locator('button', { hasText: '24-Karat' }).count(), (await current.locator('body').ariaSnapshot()).slice(0, 1200));
+    if (process.env.DEBUG) console.log(await current?.evaluate(() => [...document.querySelectorAll('[inert],[aria-hidden="true"]:not(svg):not(span)')].map((e) => `${e.tagName}.${e.className} inert=${e.getAttribute('inert')} hidden=${e.getAttribute('aria-hidden')} text=${e.textContent.slice(0, 60)}`).join('\n')));
+    throw e;
+  }
+};
+const shot = async (page, name) => { await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/${name}.png` }); };
+
+const browser = await chromium.launch();
+try {
+  // ---------------- phone
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await ctx.newPage();
+  current = page;
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(`console: ${m.text()}`); });
+
+  await step('splash renders and is skippable', async () => {
+    await page.goto(`${BASE}play/`);
+    await page.getByRole('button', { name: /Press Enter or tap to begin/ }).waitFor();
+    await shot(page, '01-splash');
+    await page.keyboard.press('Enter');
+  });
+  await step('title screen', async () => {
+    await page.getByRole('button', { name: 'Become a Citizen' }).waitFor();
+    await shot(page, '02-title');
+    await page.getByRole('button', { name: 'Become a Citizen' }).click();
+  });
+  await step('onboarding issues a citizen with P1,000,000', async () => {
+    await page.getByLabel('Display name').fill('Baron Bullion');
+    await page.getByRole('button', { name: 'Issue my Citizen ID' }).click();
+    await page.getByRole('heading', { name: 'Welcome, Citizen.' }).waitFor();
+    await shot(page, '03-citizen-id');
+    await page.getByRole('button', { name: 'Enter Jottonia' }).click();
+  });
+  await step('home screen with widgets', async () => {
+    await page.getByRole('button', { name: /Net worth P1,000,000\.00/ }).waitFor();
+    await shot(page, '04-home');
+  });
+  let ticker;
+  await step('read a news story', async () => {
+    await page.getByRole('button', { name: /^Jottonia Times/ }).click();
+    await page.getByRole('heading', { name: 'The Jottonia Times' }).waitFor();
+    await shot(page, '05-times');
+    const withTicker = page.locator('[data-app="times"] .row').filter({ hasText: /[A-Z]{4}/ }).first();
+    await withTicker.click();
+    await page.getByRole('heading', { name: 'Securities in this story' }).waitFor();
+    await shot(page, '06-article');
+    const tradeBtn = page.locator('[data-app="times"] .row').filter({ hasText: 'Trade ›' }).first();
+    ticker = (await tradeBtn.locator('strong').textContent()).trim();
+    await tradeBtn.click();
+  });
+  await step('trade on Robin U via deep link from the story', async () => {
+    await page.waitForURL(new RegExp(`/app/robinu/stock/${ticker}`));
+    await page.locator('[data-app="robinu"]').getByRole('button', { name: 'Buy', exact: true }).click();
+    await page.getByRole('dialog').getByLabel('Shares').fill('100');
+    await shot(page, '07-order-preview');
+    await page.getByRole('button', { name: 'Confirm purchase' }).click();
+    await page.getByRole('heading', { name: 'Order filled' }).waitFor();
+    await shot(page, '08-order-filled');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await shot(page, '09-stock-detail');
+  });
+  await step('buy a gold chain on Jotazon', async () => {
+    await page.getByRole('button', { name: 'Home' }).click();
+    await page.getByRole('button', { name: /^Jotazon/ }).click();
+    await page.getByRole('button', { name: /^24-Karat Gold Chain,/ }).click();
+    await page.getByRole('button', { name: /Buy for P12,500/ }).click();
+    await page.getByText(/Delivered! \+50 fame/).waitFor();
+    await shot(page, '10-gold-chain');
+    await page.keyboard.press('Escape');
+  });
+  await step('fame and net worth changed; rich list shows the citizen', async () => {
+    await page.getByRole('button', { name: 'Home' }).click();
+    const widget = page.getByRole('button', { name: /^Net worth/ });
+    const label = await widget.getAttribute('aria-label');
+    if (/P1,000,000\.00/.test(label)) throw new Error(`net worth did not change: ${label}`);
+    await page.locator('.phone').getByText('Fame 50').first().waitFor();
+    await page.getByRole('button', { name: /^Rich List/ }).click();
+    await page.getByText('Baron Bullion (you)').waitFor();
+    await page.getByText('DEMO RIVAL').first().waitFor();
+    await shot(page, '11-rich-list');
+  });
+  await step('bank statement audits the ledger', async () => {
+    await page.getByRole('button', { name: 'Home' }).click();
+    await page.getByRole('button', { name: /^Bank of Jottonia/ }).click();
+    await page.getByText('Ledger audited & balanced').waitFor();
+    await shot(page, '12-bank');
+  });
+  await step('notification center + app switcher', async () => {
+    await page.getByRole('button', { name: /Notification center/ }).click();
+    await page.getByText(/Order filled/).first().waitFor();
+    await shot(page, '13-notifications');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('button', { name: 'Open apps' }).click();
+    await page.getByRole('button', { name: 'Switch to Robin U' }).waitFor();
+    await shot(page, '14-switcher');
+    await page.getByRole('button', { name: 'Switch to Robin U' }).click();
+    await page.getByRole('button', { name: 'Buy', exact: true }).waitFor(); // state preserved: still on stock page
+  });
+  await step('progress persists across reload', async () => {
+    await page.reload();
+    await page.getByRole('button', { name: /tap to begin/ }).waitFor();
+    await page.keyboard.press('Enter');
+    await page.locator('.phone').getByText('Fame 50').first().waitFor({ timeout: 5000 }).catch(async () => {
+      await page.getByRole('button', { name: 'Home' }).click();
+      await page.locator('.phone').getByText('Fame 50').first().waitFor();
+    });
+  });
+  await step('settings & demo season rollover archives results', async () => {
+    await page.goto(`${BASE}play/#/app/settings`); // same document: hash navigation, no splash
+    await page.getByRole('button', { name: /End this week now/ }).click();
+    await page.getByRole('button', { name: 'End week' }).click();
+    await page.goto(`${BASE}play/#/app/richlist/archive`);
+    await page.getByText('Hall of Fame · your seasons').waitFor();
+    await page.getByText(/Collection: 24-Karat Gold Chain/).waitFor();
+    await shot(page, '15-archive');
+  });
+  await ctx.close();
+
+  // ---------------- desktop
+  const desk = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const dp = await desk.newPage();
+  current = dp;
+  dp.on('pageerror', (e) => errors.push(`desktop pageerror: ${e.message}`));
+  await step('desktop layout with companion panels', async () => {
+    await dp.goto(`${BASE}play/`);
+    await dp.getByRole('button', { name: /tap to begin/ }).waitFor();
+    await dp.keyboard.press('Enter');
+    await dp.getByRole('button', { name: 'Become a Citizen' }).click();
+    await dp.getByLabel('Display name').fill('Desk Tycoon');
+    await dp.getByRole('button', { name: 'Issue my Citizen ID' }).click();
+    await dp.getByRole('button', { name: 'Enter Jottonia' }).click();
+    await dp.getByRole('complementary', { name: 'Market tape' }).waitFor();
+    await dp.goto(`${BASE}play/#/app/robinu/stock/PXVT`);
+    await dp.getByText('Pixelvault Systems · Technology').waitFor();
+    await dp.screenshot({ path: `${OUT}/20-desktop-stock.png` });
+  });
+  await step('website renders with dev notes and play link', async () => {
+    await dp.goto(BASE);
+    await dp.getByRole('heading', { name: /Become somebody/ }).waitFor();
+    await dp.screenshot({ path: `${OUT}/30-site-desktop.png` });
+    await dp.getByRole('link', { name: /Phase 0 & the first playable slice/ }).click();
+    await dp.getByRole('heading', { name: 'What shipped' }).waitFor();
+    await dp.screenshot({ path: `${OUT}/31-site-devnote.png` });
+  });
+  await desk.close();
+  const mob = await browser.newContext({ ...devices['iPhone 13'] });
+  const mp = await mob.newPage();
+  await step('website on mobile', async () => {
+    await mp.goto(BASE);
+    await mp.getByRole('link', { name: 'Play the demo' }).waitFor();
+    await mp.screenshot({ path: `${OUT}/32-site-mobile.png`, fullPage: true });
+  });
+} catch {
+  // reported below
+} finally {
+  await browser.close();
+  server?.kill();
+}
+
+console.log(results.join('\n'));
+if (errors.length) console.log(`\nBrowser errors:\n${errors.join('\n')}`);
+const failed = results.some((r) => r.startsWith('✗')) || errors.length > 0;
+console.log(failed ? '\nE2E: FAILED' : `\nE2E: PASSED (${results.length} steps)`);
+process.exit(failed ? 1 : 0);

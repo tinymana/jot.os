@@ -1,0 +1,85 @@
+import { useMemo, type CSSProperties } from 'react';
+import { cashAccount, formatPenn, playerNetWorth, reconcile, type LedgerTx } from '../engine';
+import { useGame } from '../os/game';
+import type { AppProps } from '../os/registry';
+import { AppHeader, Money } from '../ui/common';
+import { Icon, PennEmblem } from '../ui/Icons';
+
+const theme = {
+  '--app-bg': 'linear-gradient(180deg,#0e1836,#070b18 40%)', '--app-accent': '#ecc976', '--app-muted': '#8f97b0',
+} as CSSProperties;
+
+const KIND_LABEL: Record<LedgerTx['kind'], string> = {
+  grant: 'Treasury grant', trade_buy: 'Robin U · buy', trade_sell: 'Robin U · sell', fee: 'Fee', dividend: 'Dividend',
+  purchase: 'Jotazon purchase', resale: 'Jotazon resale', season_close: 'Season close',
+};
+const KIND_ICON: Record<LedgerTx['kind'], string> = {
+  grant: 'bank', trade_buy: 'chart', trade_sell: 'chart', fee: 'coin', dividend: 'coin', purchase: 'bag', resale: 'bag', season_close: 'calendar',
+};
+
+export default function Bank(_: AppProps) {
+  const { state } = useGame();
+  const p = state.player!;
+  const acct = cashAccount(p.id);
+  const nw = playerNetWorth(state);
+  const audit = useMemo(() => reconcile(state.ledger), [state.ledger.seq]); // eslint-disable-line
+  const txs = state.ledger.txs.filter((t) => t.entries.some((e) => e.account === acct)).slice().reverse();
+  const byDay = new Map<string, LedgerTx[]>();
+  for (const t of txs) {
+    const d = new Date(t.at).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+    byDay.set(d, [...(byDay.get(d) ?? []), t]);
+  }
+  return (
+    <div className="app-scroll" style={{ ...theme, background: 'var(--app-bg)' }}>
+      <AppHeader title="Bank of Jottonia" />
+      <div className="section" style={{ marginTop: 0 }}>
+        <div className="id-card" style={{ background: 'linear-gradient(135deg,#1d2a4f,#0c1326)', color: 'var(--ink)', border: '1px solid rgba(236,201,118,0.35)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="rep" style={{ color: 'var(--gold-400)' }}>CHECKING · SEASON {state.season.id}</span>
+            <PennEmblem size={34} />
+          </div>
+          <div className="note" style={{ marginTop: 14, color: 'var(--ink-2)' }}>Available cash</div>
+          <div className="num" style={{ fontSize: 32, fontWeight: 800 }}>{formatPenn(nw.cash)}</div>
+          <div className="meta" style={{ color: 'var(--ink-2)' }}>{p.displayName} · {p.citizenNo}</div>
+        </div>
+      </div>
+      <div className="section">
+        <h2 className="section-title">Net worth breakdown</h2>
+        <dl className="card kv" style={{ margin: 0 }}>
+          <div><dt>Cash</dt><dd><Money v={nw.cash} /></dd></div>
+          <div><dt>Securities (at mid)</dt><dd><Money v={nw.securities} /></dd></div>
+          <div><dt>Possessions (resale value)</dt><dd><Money v={nw.possessions} /></dd></div>
+          <div><dt>Liabilities</dt><dd><Money v={nw.liabilities} /></dd></div>
+          <div style={{ gridColumn: 'span 2' }}><dt>Total net worth</dt><dd style={{ fontSize: '1.3em', color: 'var(--gold-400)' }}><Money v={nw.total} /></dd></div>
+        </dl>
+        <p className="note">Dividends received this season: <strong>{formatPenn(p.dividendsReceived)}</strong>. Fame is a separate score and never counts as money.</p>
+      </div>
+      <div className="section">
+        <h2 className="section-title">Statement <span className={audit.ok ? 'up' : 'down'} style={{ textTransform: 'none', letterSpacing: 0 }}>{audit.ok ? '✓ Ledger audited & balanced' : '⚠ Ledger audit failed'}</span></h2>
+        {[...byDay.entries()].map(([day, list]) => (
+          <div key={day} style={{ marginBottom: 14 }}>
+            <div className="note" style={{ fontWeight: 700, marginBottom: 2 }}>{day}</div>
+            <ul className="list card" style={{ padding: '0 14px' }}>
+              {list.map((t) => {
+                const amt = t.entries.filter((e) => e.account === acct).reduce((s, e) => s + e.amount, 0);
+                return (
+                  <li key={t.id} className="row" style={{ cursor: 'default' }}>
+                    <Icon name={KIND_ICON[t.kind]} style={{ color: 'var(--gold-400)' }} />
+                    <span className="grow"><span className="t1" style={{ display: 'block' }}>{KIND_LABEL[t.kind]}</span><span className="t2" style={{ display: 'block' }}>{t.memo} · {new Date(t.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></span>
+                    <Money v={amt} sign className={amt > 0 ? 'up' : ''} />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="section">
+        <div className="card note">
+          <strong style={{ color: 'var(--ink)' }}>Transfers, savings &amp; loans</strong><br />
+          Coming after abuse controls are approved. Player-to-player transfers (JotPay) are deliberately disabled. Every Penn movement is recorded in a double-entry ledger you can audit here.
+        </div>
+      </div>
+    </div>
+  );
+}

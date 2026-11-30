@@ -1,0 +1,167 @@
+import { useState, type CSSProperties } from 'react';
+import { CATALOG_BY_ID, DEMO_TICK_SPEEDS, ECONOMY_VERSION, forceEndSeasonForDemo, formatPenn, sanitizeName, type PlayerSettings } from '../engine';
+import { prefs, useGame } from '../os/game';
+import type { AppProps } from '../os/registry';
+import type { SplashStyle } from '../os/Splash';
+import { Avatar, AVATAR_COLORS, AVATAR_GLYPHS } from '../ui/Avatar';
+import { AppHeader, Segmented, Sheet } from '../ui/common';
+
+const theme = { '--app-bg': '#0d0f16', '--app-muted': '#8b91a3' } as CSSProperties;
+const WALLPAPERS = [
+  { id: 'gold-coast', name: 'Gold Coast Sunset' }, { id: 'navy-vault', name: 'Navy Vault' }, { id: 'mint', name: 'Mint Condition' },
+  { id: 'midnight', name: 'Midnight Yacht' }, { id: 'bullion', name: 'Bullion' },
+];
+
+function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+  return (
+    <label className="row" style={{ cursor: 'pointer' }}>
+      <span className="grow"><span className="t1" style={{ display: 'block' }}>{label}</span>{hint && <span className="t2" style={{ display: 'block', whiteSpace: 'normal' }}>{hint}</span>}</span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--gold-500)' }} />
+    </label>
+  );
+}
+
+export default function Settings(_: AppProps) {
+  const { state, act, reset } = useGame();
+  const p = state.player!;
+  const s = p.settings;
+  const [editing, setEditing] = useState(false);
+  const [confirm, setConfirm] = useState<'reset' | 'season' | null>(null);
+  const [splash, setSplash] = useState<SplashStyle>(() => prefs.get<SplashStyle>('splash', 'orbit'));
+  const set = <K extends keyof PlayerSettings>(k: K, v: PlayerSettings[K]) => act((st) => { st.player!.settings[k] = v; });
+  const equipped = p.inventory.filter((i) => i.equipped).map((i) => CATALOG_BY_ID[i.itemId]?.name);
+
+  return (
+    <div className="app-scroll" style={{ ...theme, background: 'var(--app-bg)' }}>
+      <AppHeader title="Citizen ID" />
+      <div className="section" style={{ marginTop: 0 }}>
+        <div className="id-card">
+          <div className="rep">REPUBLIC OF JOTTONIA · CITIZEN ID</div>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 12, position: 'relative', zIndex: 1 }}>
+            <Avatar avatar={p.avatar} size={64} label={`${p.displayName}'s emblem`} />
+            <div style={{ minWidth: 0 }}>
+              <div className="name">{p.displayName}</div>
+              <div className="meta">No. {p.citizenNo} · ★ {p.fame} fame</div>
+              <div className="meta">Citizen since {new Date(p.joinedAt).toLocaleDateString()}</div>
+            </div>
+          </div>
+          {equipped.length > 0 && <div className="meta" style={{ marginTop: 10, position: 'relative', zIndex: 1 }}>Wearing: {equipped.join(', ')}</div>}
+        </div>
+        <div className="btn-row" style={{ marginTop: 12 }}>
+          <button className="btn secondary" onClick={() => setEditing(true)}>Edit profile</button>
+        </div>
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Title</h2>
+        <div className="chips" style={{ padding: 0, flexWrap: 'wrap' }}>
+          {p.titles.map((t) => <button key={t} className="chip" aria-pressed={p.activeTitle === t} onClick={() => act((st) => { st.player!.activeTitle = t; })}>{t}</button>)}
+        </div>
+        <p className="note">Titles are lifetime cosmetic rewards. They never affect money or starting capital.</p>
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Appearance &amp; accessibility</h2>
+        <div className="card">
+          <div style={{ fontWeight: 600, marginBottom: 8 }}>Wallpaper</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 8 }}>
+            {WALLPAPERS.map((w) => (
+              <button key={w.id} className={`wall-${w.id}`} aria-label={w.name} aria-pressed={s.wallpaper === w.id} onClick={() => set('wallpaper', w.id)}
+                style={{ aspectRatio: '0.5', borderRadius: 10, border: s.wallpaper === w.id ? '2px solid var(--gold-400)' : '1px solid var(--line)', cursor: 'pointer' }} />
+            ))}
+          </div>
+          <div style={{ fontWeight: 600, margin: '16px 0 8px' }} id="ts">Text size</div>
+          <Segmented label="Text size" value={String(s.textScale)} onChange={(v) => set('textScale', Number(v))}
+            options={[{ value: '0.9', label: 'A−' }, { value: '1', label: 'A' }, { value: '1.15', label: 'A+' }, { value: '1.3', label: 'A++' }]} />
+          <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>Reduce motion</div>
+          <Segmented label="Reduce motion" value={s.reducedMotion} onChange={(v) => set('reducedMotion', v)}
+            options={[{ value: 'system', label: 'System' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
+          <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>Boot splash</div>
+          <Segmented label="Boot splash" value={splash} onChange={(v) => { setSplash(v); prefs.set('splash', v); }}
+            options={[{ value: 'orbit', label: 'Orbit' }, { value: 'emerald', label: 'Emerald' }, { value: 'off', label: 'Off' }]} />
+        </div>
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Notifications</h2>
+        <div className="card" style={{ paddingTop: 0, paddingBottom: 0 }}>
+          <Toggle label="Order fills" checked={s.notifyFills} onChange={(v) => set('notifyFills', v)} />
+          <Toggle label="Dividends" checked={s.notifyDividends} onChange={(v) => set('notifyDividends', v)} />
+          <Toggle label="Major news" hint="Only for stocks you hold or watch, plus economy-wide stories." checked={s.notifyNews} onChange={(v) => set('notifyNews', v)} />
+          <Toggle label="Banners" hint="Show alerts at the top of the screen. Inbox always keeps them." checked={s.banners} onChange={(v) => set('banners', v)} />
+          <Toggle label="Quiet hours (10pm–8am)" checked={s.quietHours} onChange={(v) => set('quietHours', v)} />
+        </div>
+        <p className="note">No streaks, no guilt. Every alert reflects a real event in the simulation.</p>
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Rules &amp; help</h2>
+        {[
+          ['How seasons work', 'Each competition week ends Sunday 00:00 America/Los_Angeles (shown on your home screen in your local time). At the cutoff, everything is valued at the last market prices, results are archived and trophies awarded. Then every citizen starts again with the same P1,000,000. Achievements, titles and history are permanent; money, stocks and possessions are not.'],
+          ['How prices move', 'Prices change every market tick from a mix of market mood, sector trends, company news, random noise and (bounded) trading pressure. News and price moves come from the same timeline. Earnings dates are published; outcomes are not. No strategy is guaranteed to win.'],
+          ['How trades execute', 'Market orders fill instantly against a simulated dealer: buys at the ask, sells at the bid, plus size-based slippage and a 0.1% fee (min P1). Big orders move the price against you, so you cannot pump a stock for profit. Trading pauses briefly after extreme moves.'],
+          ['How net worth is valued', 'Net worth = cash + shares × current mid price + possessions at resale value − debts. Fame is a separate score and is never money.'],
+          ['How fame works', 'Fame comes from possessions you own this season. Duplicates grant half the previous copy. Selling an item removes the fame it granted.'],
+          ['Privacy', 'In this local demo, everything stays in this browser. Nothing is sent to a server. Penn is fictional with no real-world value; there is no cash-out and nothing to buy with real money.'],
+        ].map(([q, a]) => (
+          <details key={q} className="card" style={{ marginBottom: 8 }}>
+            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{q}</summary>
+            <p className="note" style={{ marginBottom: 0 }}>{a}</p>
+          </details>
+        ))}
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Local demo tools</h2>
+        <div className="card">
+          <div style={{ fontWeight: 600, marginBottom: 8 }}>Market speed</div>
+          <Segmented label="Market speed" value={String(state.config.tickMs)} onChange={(v) => act((st) => { st.config.tickMs = Number(v); })}
+            options={DEMO_TICK_SPEEDS.map((d) => ({ value: String(d.tickMs), label: d.label }))} />
+          <p className="note">Production proposal: one tick per 60 seconds. Faster speeds are for trying the demo.</p>
+          <button className="btn secondary" onClick={() => setConfirm('season')}>End this week now (preview rollover)</button>
+          <button className="btn danger" style={{ marginTop: 8 }} onClick={() => setConfirm('reset')}>Erase local data</button>
+          <p className="note">Economy {ECONOMY_VERSION} · Starting grant {formatPenn(state.config.startingCash, { whole: true })} · Seed hidden in online play</p>
+        </div>
+      </div>
+      <p className="note" style={{ padding: '0 18px', textAlign: 'center' }}>JotOS · A Tiny Mana Studios game · All names provisional</p>
+
+      {editing && <EditProfile onClose={() => setEditing(false)} />}
+      {confirm && (
+        <Sheet onClose={() => setConfirm(null)} label="Confirm">
+          <h2 style={{ marginTop: 0 }}>{confirm === 'reset' ? 'Erase everything?' : 'End this week now?'}</h2>
+          <p className="note">{confirm === 'reset'
+            ? 'This deletes your citizen, history and the local market from this browser. It cannot be undone.'
+            : 'Demo only: closes the current season immediately, archives your results and starts a fresh week with equal capital. The next week still ends at the real Sunday cutoff.'}</p>
+          <button className={`btn ${confirm === 'reset' ? 'danger' : ''}`} onClick={() => {
+            if (confirm === 'reset') { reset(); window.location.hash = '/'; } else act((st, now) => forceEndSeasonForDemo(st, now));
+            setConfirm(null);
+          }}>{confirm === 'reset' ? 'Erase local data' : 'End week'}</button>
+          <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => setConfirm(null)}>Cancel</button>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function EditProfile({ onClose }: { onClose: () => void }) {
+  const { state, act } = useGame();
+  const p = state.player!;
+  const [name, setName] = useState(p.displayName);
+  const [glyph, setGlyph] = useState(p.avatar.glyph);
+  const [color, setColor] = useState(p.avatar.color);
+  const clean = sanitizeName(name);
+  return (
+    <Sheet onClose={onClose} label="Edit profile">
+      <h2 style={{ marginTop: 0 }}>Edit profile</h2>
+      <label htmlFor="ename" style={{ fontWeight: 600 }}>Display name</label>
+      <input id="ename" className="input" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} style={{ margin: '6px 0 14px' }} />
+      <div className="avatar-grid" role="group" aria-label="Emblem">
+        {AVATAR_GLYPHS.map((g) => <button key={g} aria-pressed={g === glyph} aria-label={g} onClick={() => setGlyph(g)}><Avatar avatar={{ glyph: g, color }} size={52} /></button>)}
+      </div>
+      <div className="swatches" role="group" aria-label="Colour">
+        {AVATAR_COLORS.map((c) => <button key={c} aria-pressed={c === color} aria-label={`Colour ${c}`} style={{ background: c }} onClick={() => setColor(c)} />)}
+      </div>
+      <button className="btn" disabled={!clean} onClick={() => { act((st) => { st.player!.displayName = clean!; st.player!.avatar = { glyph, color }; }); onClose(); }}>Save</button>
+    </Sheet>
+  );
+}
