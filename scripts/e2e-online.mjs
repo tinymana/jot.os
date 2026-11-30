@@ -97,7 +97,8 @@ try {
     await p.locator('[data-app="times"] .row').filter({ hasText: 'Trade ›' }).first().click();
     await p.locator('[data-app="robinu"]').getByRole('button', { name: 'Buy', exact: true }).click();
     await p.getByRole('dialog').getByLabel('Shares').fill('50');
-    await p.getByRole('button', { name: 'Confirm purchase' }).click();
+    await p.getByRole('button', { name: 'Review order' }).click();
+    await p.getByRole('button', { name: /Submit order/ }).press('Enter'); // keyboard path of swipe-up-to-submit
     await p.getByRole('heading', { name: 'Order filled' }).waitFor({ timeout: 20000 });
     await shot(p, '41-online-order-filled');
     await p.getByRole('button', { name: 'Done' }).click();

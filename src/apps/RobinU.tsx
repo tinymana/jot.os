@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   COMPANY_BY_TICKER, dayChange, formatPenn, formatPct, listedDefs, nextEarningsTick, ORDER_ERROR_TEXT,
   playerNetWorth, previewOrder, SECTOR_ORDER, SECTORS, TIERS, type CompanyDef, type Execution, type Sector, type Side, type Tier,
@@ -7,20 +7,27 @@ import { idemKey, useGame } from '../os/game';
 import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
 import { LineChart, type Point } from '../ui/Chart';
-import { AppHeader, Change, CompanyBadge, Money, Segmented, Sheet, timeAgo } from '../ui/common';
+import { AppHeader, Change, Money, Segmented, Sheet, timeAgo } from '../ui/common';
 import { Icon } from '../ui/Icons';
 
+/** Robin U: a parody of modern commission-free broker apps (black canvas, one big number, a scrubbable line). Original code, art and name. */
+export const RH_UP = '#1ed36f';
+export const RH_DOWN = '#ff5a3c';
+
 export const robinTheme = {
-  '--app-bg': '#07110d', '--app-ink': '#eef7f2', '--app-accent': '#2fd59b', '--app-accent-ink': '#04140d',
-  '--app-card': 'rgba(255,255,255,0.05)', '--app-card-2': 'rgba(255,255,255,0.1)', '--app-line': 'rgba(255,255,255,0.08)',
-  '--app-muted': '#86a196', '--sheet-bg': '#0f1c17',
+  '--app-bg': '#000', '--app-ink': '#ffffff', '--app-accent': RH_UP, '--app-accent-ink': '#000',
+  '--app-card': '#0e0e10', '--app-card-2': '#1c1c1f', '--app-line': 'rgba(255,255,255,0.09)',
+  '--app-muted': '#8e8e93', '--sheet-bg': '#0b0b0c', '--up': RH_UP, '--down': RH_DOWN, '--rh': RH_UP,
 } as CSSProperties;
+
+/** The whole screen takes the colour of the day: green when up, orange-red when down. */
+const tone = (up: boolean) => ({ '--rh': up ? RH_UP : RH_DOWN, '--app-accent': up ? RH_UP : RH_DOWN } as CSSProperties);
 
 export default function RobinU({ sub }: AppProps) {
   const { state } = useGame();
   const [view, arg] = sub;
   return (
-    <div className="app-scroll" style={robinTheme}>
+    <div className="app-scroll rh" style={robinTheme}>
       {view === 'stock' && arg && COMPANY_BY_TICKER[arg] && state.market.companies[arg] ? <StockDetail ticker={arg} />
         : view === 'activity' ? <Activity />
           : view === 'markets' ? <Markets initialSector={(arg as Sector) in SECTORS ? (arg as Sector) : 'all'} />
@@ -29,106 +36,129 @@ export default function RobinU({ sub }: AppProps) {
   );
 }
 
+function Delta({ abs, pct, when }: { abs: number; pct: number; when: string }) {
+  const up = abs >= 0;
+  return (
+    <div className="rh-delta num">
+      <span aria-hidden="true">{up ? '▲' : '▼'} </span>{formatPenn(Math.abs(abs))} ({formatPct(Math.abs(pct), 2, false)})
+      <span className="sr-only">{up ? ' up' : ' down'}</span><span className="when">{when}</span>
+    </div>
+  );
+}
+
+function RangeBar<T extends string>({ value, options, onChange, label }: { value: T; options: T[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="rh-ranges" role="tablist" aria-label={label}>
+      {options.map((o) => <button key={o} role="tab" aria-selected={value === o} onClick={() => onChange(o)}>{o}</button>)}
+    </div>
+  );
+}
+
+const scrubLabel = (t: number) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+type PRange = '1D' | '1W' | '1M' | 'ALL';
+
 function Portfolio() {
   const { state, now } = useGame();
   const nav = useNav();
   const p = state.player!;
   const nw = playerNetWorth(state);
   const [q, setQ] = useState('');
+  const [range, setRange] = useState<PRange>('1D');
+  const [scrub, setScrub] = useState<Point | null>(null);
   const positions = Object.values(p.positions);
   const todayPnl = positions.reduce((s, pos) => s + pos.qty * dayChange(state.market, pos.ticker).abs, 0);
-  const points: Point[] = p.equityHistory.length > 1 ? p.equityHistory : [];
-  // Only companies actually listed in this market (online, the server lists new companies via IPO).
+  const dayMs = state.config.tickMs * state.config.ticksPerDay;
+  const points: Point[] = useMemo(() => {
+    const all = [...p.equityHistory, { t: state.market.lastTickAt, v: nw.total }].filter((x, i, a) => i === 0 || x.t > a[i - 1].t);
+    const span = range === '1D' ? dayMs : range === '1W' ? dayMs * 7 : range === '1M' ? dayMs * 31 : Infinity;
+    const pts = all.filter((x) => x.t >= state.market.lastTickAt - span);
+    return pts.length > 1 ? pts : all.slice(-2);
+  }, [p.equityHistory, range, state.market.lastTickAt, nw.total, dayMs]);
+  const base = range === 'ALL' ? state.config.startingCash : range === '1D' ? nw.total - todayPnl : (points[0]?.v ?? nw.total);
+  const shown = scrub?.v ?? nw.total;
+  const change = shown - base;
   const listed = listedDefs(state.market);
   const movers = useMemo(() => listed.filter((c) => c.tier === 'mega' || c.tier === 'large').map((c) => ({ c, ch: dayChange(state.market, c.ticker).pct })).sort((a, b) => b.ch - a.ch), [state.market.tick, listed.length]); // eslint-disable-line
   const results = q ? searchListings(listed, q).slice(0, 25) : [];
   const stale = now - state.market.lastTickAt > state.config.tickMs * 3;
+  const when = scrub ? scrubLabel(scrub.t) : range === '1D' ? 'Today' : range === '1W' ? 'Past week' : range === '1M' ? 'Past month' : 'This round';
 
   return (
-    <>
-      <AppHeader title="Robin U" right={<button className="btn small secondary" onClick={() => nav.go('/app/robinu/activity')}>History</button>} />
-      <div className="section" style={{ marginTop: 0 }}>
-        <div className="note">Net worth this season</div>
-        <div style={{ fontSize: '2.1em', fontWeight: 800, letterSpacing: '-0.02em' }} className="num">{formatPenn(nw.total)}</div>
-        <Change pct={nw.total / state.config.startingCash - 1} abs={nw.total - state.config.startingCash} />
-        <span className="note"> since season start</span>
-        <div style={{ marginTop: 12 }}>
-          <LineChart points={points} label="Net worth this season" baseline={state.config.startingCash} height={150} />
-        </div>
-        <div className="note" style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>{stale ? '⚠ Market data delayed' : `Updated ${timeAgo(state.market.lastTickAt, now)}`}</span>
-          <span>Fame is not counted as money</span>
+    <div style={tone(change >= 0)}>
+      <div className="rh-top">
+        <span className="rh-brand" aria-hidden="true"><RobinMark /> Robin U</span>
+        <div style={{ display: 'flex', gap: 2 }}>
+          <button className="rh-icon-btn" onClick={() => nav.go('/app/robinu/markets')} aria-label="Search and browse markets"><Icon name="search" size={20} /></button>
+          <button className="rh-icon-btn" onClick={() => nav.go('/app/robinu/activity')}>History</button>
         </div>
       </div>
+      <div className="rh-hero">
+        <h1 className="rh-label" tabIndex={-1} data-autofocus>Investing</h1>
+        <div className="rh-big num" aria-live="polite">{formatPenn(shown)}</div>
+        <Delta abs={change} pct={base ? change / base : 0} when={when} />
+      </div>
+      <LineChart bare points={points} label={`Net worth, ${when}`} baseline={base} height={190} onScrub={setScrub} upColor={RH_UP} downColor={RH_DOWN} />
+      <RangeBar label="Chart range" value={range} onChange={setRange} options={['1D', '1W', '1M', 'ALL'] as PRange[]} />
+      <div className="rh-line"><span>Buying power</span><span className="num">{formatPenn(nw.cash)}</span></div>
+      {stale && <div className="note" style={{ padding: '8px 20px', color: RH_DOWN }}>⚠ Market data delayed · last update {timeAgo(state.market.lastTickAt, now)}</div>}
 
-      <div className="section">
-        <div className="card kv" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
-          <div><dt>Buying power</dt><dd><Money v={nw.cash} compact /></dd></div>
-          <div><dt>Investments</dt><dd><Money v={nw.securities} compact /></dd></div>
-          <div><dt>Today</dt><dd><Change pct={nw.securities ? todayPnl / nw.securities : 0} /></dd></div>
-        </div>
+      <h2 className="rh-h2">Stocks</h2>
+      {positions.length === 0 ? (
+        <div className="note" style={{ padding: '0 20px' }}>You don&rsquo;t own any stocks yet. Search below, browse a sector, or read the Jottonia Times for ideas.</div>
+      ) : (
+        <ul className="rh-list">{positions.map((pos) => <StockRow key={pos.ticker} ticker={pos.ticker} sub={`${pos.qty.toLocaleString()} ${pos.qty === 1 ? 'share' : 'shares'}`} />)}</ul>
+      )}
+
+      <h2 className="rh-h2">Watchlist</h2>
+      {p.watchlist.length === 0 ? <div className="note" style={{ padding: '0 20px' }}>Tap ☆ on any stock to follow it here.</div> : (
+        <ul className="rh-list">{p.watchlist.map((t) => <StockRow key={t} ticker={t} />)}</ul>
+      )}
+
+      <h2 className="rh-h2">Top movers</h2>
+      <div className="rh-movers">
+        {[...movers.slice(0, 3), ...movers.slice(-3).reverse()].map(({ c, ch }) => (
+          <button key={c.ticker} className="rh-mover" style={tone(ch >= 0)} onClick={() => nav.go(`/app/robinu/stock/${c.ticker}`)} aria-label={`${c.name}, ${formatPct(ch)} today`}>
+            <span className="t1">{c.ticker}</span>
+            <span className="note" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+            <span className="rh-mover-pct num">{ch >= 0 ? '▲' : '▼'} {formatPct(Math.abs(ch), 2, false)}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="section">
-        <h2 className="section-title">Holdings</h2>
-        {positions.length === 0 ? (
-          <div className="card empty">You don&rsquo;t own any stocks yet. Pick a company below — or read the Jottonia Times for ideas.</div>
-        ) : (
-          <ul className="list">
-            {positions.map((pos) => {
-              const c = COMPANY_BY_TICKER[pos.ticker];
-              const value = pos.qty * state.market.companies[pos.ticker].price;
-              const ret = value / pos.costBasis - 1;
-              return (
-                <li key={pos.ticker}>
-                  <button className="row" onClick={() => nav.go(`/app/robinu/stock/${pos.ticker}`)}>
-                    <CompanyBadge ticker={c.ticker} color={c.color} />
-                    <span className="grow"><span className="t1" style={{ display: 'block' }}>{c.ticker}</span><span className="t2" style={{ display: 'block' }}>{pos.qty.toLocaleString()} shares</span></span>
-                    <span style={{ textAlign: 'right' }}><Money v={value} /><br /><Change pct={ret} className="t2" /></span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      <div className="section">
-        <h2 className="section-title">Today&rsquo;s movers</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          {[...movers.slice(0, 2), ...movers.slice(-2).reverse()].map(({ c, ch }) => (
-            <button key={c.ticker} className="card" style={{ textAlign: 'left', cursor: 'pointer', color: 'inherit' }} onClick={() => nav.go(`/app/robinu/stock/${c.ticker}`)}>
-              <strong>{c.ticker}</strong> <Change pct={ch} />
-              <div className="note" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="section">
-        <h2 className="section-title">Watchlist</h2>
-        {p.watchlist.length === 0 ? <div className="note">Tap ☆ on any stock to watch it.</div> : (
-          <ul className="list">{p.watchlist.map((t) => <StockRow key={t} ticker={t} />)}</ul>
-        )}
-      </div>
-
-      <div className="section">
-        <h2 className="section-title">Jottonia Exchange · {listed.length.toLocaleString()} listings</h2>
+      <h2 className="rh-h2">Jottonia Exchange</h2>
+      <div style={{ padding: '0 20px' }}>
+        <div className="note" style={{ marginBottom: 8 }}>{listed.length.toLocaleString()} listings across 11 sectors</div>
         <label className="sr-only" htmlFor="stock-search">Search stocks</label>
-        <div style={{ position: 'relative', marginBottom: 6 }}>
+        <div style={{ position: 'relative', marginBottom: 10 }}>
           <Icon name="search" size={18} style={{ position: 'absolute', left: 12, top: 14, opacity: 0.6 }} />
-          <input id="stock-search" className="input" style={{ paddingLeft: 38 }} placeholder="Search ticker, company, industry or sector" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input id="stock-search" className="input rh-search" style={{ paddingLeft: 38 }} placeholder="Search ticker, company, industry or sector" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        {q ? (
-          <>
-            <ul className="list">{results.map((c) => <StockRow key={c.ticker} ticker={c.ticker} />)}</ul>
-            {results.length === 0 && <div className="empty">No listings match &ldquo;{q}&rdquo;.</div>}
-          </>
-        ) : <SectorGrid />}
-        <button className="btn secondary" style={{ width: '100%', marginTop: 10 }} onClick={() => nav.go('/app/robinu/markets')}>Browse all listings</button>
       </div>
-      <p className="note" style={{ padding: '0 18px' }}>Robin U is a fictional brokerage in a game. Spenn has no real-world value; nothing here is investment advice.</p>
-    </>
+      {q ? (
+        <>
+          <ul className="rh-list">{results.map((c) => <StockRow key={c.ticker} ticker={c.ticker} />)}</ul>
+          {results.length === 0 && <div className="empty">No listings match &ldquo;{q}&rdquo;.</div>}
+        </>
+      ) : <div style={{ padding: '0 20px' }}><SectorGrid /></div>}
+      <div style={{ padding: '12px 20px 0' }}>
+        <button className="rh-cta ghost" onClick={() => nav.go('/app/robinu/markets')}>Browse all listings</button>
+      </div>
+      <p className="note" style={{ padding: '18px 20px 0' }}>Robin U is a fictional brokerage in a game and a parody, not affiliated with any real company. Spenn has no real-world value; nothing here is investment advice.</p>
+    </div>
+  );
+}
+
+/** Original Robin U mark: a little robin in a mortarboard. */
+function RobinMark() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" style={{ verticalAlign: '-5px' }}>
+      <circle cx="12" cy="14" r="7" fill="var(--rh)" />
+      <circle cx="10" cy="12.5" r="1.1" fill="#000" />
+      <path d="M17.5 13.2l3.2 1.1-3.2 1.1z" fill="#ffb02e" />
+      <path d="M4 6.5L12 3l8 3.5L12 10z" fill="#fff" />
+      <path d="M18.5 7v3.4" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -255,21 +285,24 @@ function Markets({ initialSector }: { initialSector: Sector | 'all' }) {
   );
 }
 
-function StockRow({ ticker, detail }: { ticker: string; detail?: boolean }) {
+function StockRow({ ticker, sub, detail }: { ticker: string; sub?: string; detail?: boolean }) {
   const { state } = useGame();
   const nav = useNav();
   const c = COMPANY_BY_TICKER[ticker];
   const cm = state.market.companies[ticker];
   if (!c || !cm) return null;
   const ch = dayChange(state.market, ticker);
+  const up = ch.abs >= 0;
   const spark = cm.raw.length > 1 ? cm.raw.slice(-60).map((v, i) => ({ t: i, v })) : [];
   return (
     <li>
-      <button className="row" onClick={() => nav.go(`/app/robinu/stock/${ticker}`)} aria-label={`${c.name}, ${formatPenn(cm.price)}, ${formatPct(ch.pct)} today`}>
-        <CompanyBadge ticker={c.ticker} color={c.color} size={36} />
-        <span className="grow" style={{ minWidth: 0 }}><span className="t1" style={{ display: 'block' }}>{c.ticker}</span><span className="t2" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{detail ? `${c.name} · ${c.industry}` : c.name}</span></span>
-        <span style={{ width: 64 }} aria-hidden="true"><LineChart points={spark} label="" height={28} compact baseline={cm.dayOpen} /></span>
-        <span style={{ textAlign: 'right', minWidth: 84 }}><Money v={cm.price} /><br /><Change pct={ch.pct} className="t2" /></span>
+      <button className="rh-row" onClick={() => nav.go(`/app/robinu/stock/${ticker}`)} aria-label={`${c.name}, ${formatPenn(cm.price)}, ${formatPct(ch.pct)} today${sub ? `, ${sub}` : ''}`}>
+        <span className="grow" style={{ minWidth: 0 }}>
+          <span className="t1" style={{ display: 'block' }}>{c.ticker}</span>
+          <span className="t2" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub ?? (detail ? `${c.name} · ${c.industry}` : c.name)}</span>
+        </span>
+        <span style={{ width: 70 }} aria-hidden="true">{spark.length > 1 && <LineChart bare compact points={spark} label="" height={30} baseline={cm.dayOpen} upColor={RH_UP} downColor={RH_DOWN} />}</span>
+        <span className="rh-pill num" style={{ background: up ? RH_UP : RH_DOWN }}>{formatPenn(cm.price)}</span>
       </button>
     </li>
   );
@@ -283,9 +316,12 @@ function StockDetail({ ticker }: { ticker: string }) {
   const c = COMPANY_BY_TICKER[ticker];
   const cm = state.market.companies[ticker];
   const p = state.player!;
-  const [range, setRange] = useState<Range>('4H');
+  const [range, setRange] = useState<Range>('1D');
+  const [scrub, setScrub] = useState<Point | null>(null);
   const [side, setSide] = useState<Side | null>(null);
+  const [tradeMenu, setTradeMenu] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const myAlerts = (p.priceAlerts ?? []).filter((a) => a.ticker === ticker);
   const ch = dayChange(state.market, ticker);
   const pos = p.positions[ticker];
@@ -299,9 +335,14 @@ function StockDetail({ ticker }: { ticker: string }) {
     if (range === '1H') return cm.raw.slice(-60).map((v, i, a) => ({ v, t: cm.rawT[cm.rawT.length - a.length + i] }));
     if (range === '4H') return cm.raw.map((v, i) => ({ v, t: cm.rawT[i] }));
     const n = range === '1D' ? tpd / state.config.candleTicks : (tpd * 7) / state.config.candleTicks;
-    return [...cm.candles.slice(-n).map((cd) => ({ t: cd.t, v: cd.c })), { t: state.market.lastTickAt, v: cm.price }];
-  }, [range, state.market.tick, ticker]); // eslint-disable-line
+    const cs = cm.candles.slice(-n).map((cd) => ({ t: cd.t, v: cd.c }));
+    return cs.length ? [...cs, { t: state.market.lastTickAt, v: cm.price }] : cm.raw.map((v, i) => ({ v, t: cm.rawT[i] }));
+  }, [range, state.market.tick, ticker, cm.raw.length, cm.candles.length]); // eslint-disable-line
 
+  const base = range === '1D' ? cm.dayOpen : (points[0]?.v ?? cm.dayOpen);
+  const shown = scrub?.v ?? cm.price;
+  const change = shown - base;
+  const when = scrub ? scrubLabel(scrub.t) : range === '1D' ? 'Today' : range === '1W' ? 'Past week' : `Past ${range === '1H' ? 'hour' : '4 hours'}`;
   const earningsTick = state.remote?.earnings[ticker] ?? nextEarningsTick(state.seed, state.config, ticker, state.market.tick);
   const earningsAt = state.market.lastTickAt + (earningsTick - state.market.tick) * state.config.tickMs;
   const related = state.news.filter((a) => a.tickers.includes(ticker)).slice(0, 5);
@@ -309,164 +350,252 @@ function StockDetail({ ticker }: { ticker: string }) {
   const eps = cm.eps ?? c.fundamentals.eps;
   const epsRatio = c.fundamentals.eps ? eps / c.fundamentals.eps : 1;
   const revenue = Math.round(c.fundamentals.revenue * (epsRatio > 0 ? Math.sqrt(epsRatio) : 1));
+  const nw = playerNetWorth(state);
+  const posValue = pos ? pos.qty * cm.price : 0;
 
   return (
-    <>
-      <AppHeader back title={<span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><CompanyBadge ticker={c.ticker} color={c.color} size={34} />{c.ticker}</span>}
-        right={<div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn small secondary" onClick={() => setAlertOpen(true)} aria-label={`Price alerts for ${ticker}${myAlerts.length ? `, ${myAlerts.length} set` : ''}`}><Icon name="bell" size={16} />{myAlerts.length ? ` ${myAlerts.length}` : ''}</button>
-          <button className="btn small secondary" aria-pressed={watching} onClick={() => actions.toggleWatch(ticker)}>{watching ? '★ Watching' : '☆ Watch'}</button>
-        </div>} />
-      <div className="section" style={{ marginTop: 0 }}>
-        <div className="note">{c.name} · {SECTORS[c.sector].label} · {c.industry} · {TIERS[c.tier].label}</div>
-        <div style={{ fontSize: '2.2em', fontWeight: 800 }} className="num">{formatPenn(cm.price)}</div>
-        <Change pct={ch.pct} abs={ch.abs} /> <span className="note">today</span>
-        <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-          {halted && <span className="pill denied">Trading halted</span>}
-          {stale && <span className="pill rumor">Market data delayed</span>}
-          <span className="note">Last tick {new Date(state.market.lastTickAt).toLocaleTimeString()}</span>
+    <div style={tone(change >= 0)}>
+      <div className="rh-top">
+        <button className="rh-icon-btn" onClick={() => nav.back()} aria-label="Back"><Icon name="back" size={24} /></button>
+        <div style={{ display: 'flex', gap: 2 }}>
+          <button className="rh-icon-btn" onClick={() => setAlertOpen(true)} aria-label={`Price alerts for ${ticker}${myAlerts.length ? `, ${myAlerts.length} set` : ''}`}><Icon name="bell" size={20} />{myAlerts.length ? myAlerts.length : ''}</button>
+          <button className="rh-icon-btn" aria-pressed={watching} onClick={() => actions.toggleWatch(ticker)} aria-label={watching ? `Remove ${ticker} from watchlist` : `Add ${ticker} to watchlist`}>
+            <span style={{ fontSize: '1.3em', color: watching ? 'var(--rh)' : undefined }}>{watching ? '★' : '☆'}</span>
+          </button>
         </div>
       </div>
-      <div style={{ padding: '0 6px' }}><LineChart points={points} label={`${c.ticker} price, ${range}`} height={190} /></div>
-      <div className="section" style={{ marginTop: 8 }}>
-        <Segmented label="Chart range" value={range} onChange={setRange}
-          options={[{ value: '1H', label: '1H' }, { value: '4H', label: '4H' }, { value: '1D', label: '1D' }, { value: '1W', label: '1W' }]} />
-        <div className="note" style={{ marginTop: 6 }}>Ranges are in market time (1 market day = {state.config.ticksPerDay.toLocaleString()} ticks{state.config.tickMs !== 60_000 ? ', accelerated in this demo' : ''}).</div>
-      </div>
-
-      {pos && (
-        <div className="section">
-          <h2 className="section-title">Your position</h2>
-          <div className="card kv">
-            <div><dt>Shares</dt><dd className="num">{pos.qty.toLocaleString()}</dd></div>
-            <div><dt>Market value</dt><dd><Money v={pos.qty * cm.price} /></dd></div>
-            <div><dt>Average cost</dt><dd><Money v={Math.round(pos.costBasis / pos.qty)} /></dd></div>
-            <div><dt>Total return</dt><dd><Change pct={(pos.qty * cm.price) / pos.costBasis - 1} /></dd></div>
+      <div className="rh-hero">
+        <div className="rh-label">{c.ticker}</div>
+        <h1 className="rh-name" tabIndex={-1} data-autofocus>{c.name}</h1>
+        <div className="rh-big num" aria-live="polite">{formatPenn(shown)}</div>
+        <Delta abs={change} pct={base ? change / base : 0} when={when} />
+        {(halted || stale) && (
+          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+            {halted && <span className="pill denied">Trading halted</span>}
+            {stale && <span className="pill rumor">Market data delayed</span>}
           </div>
-        </div>
-      )}
-
-      <div className="section">
-        <h2 className="section-title">Stats</h2>
-        <dl className="card kv" style={{ margin: 0 }}>
-          <div><dt>Day open</dt><dd><Money v={cm.dayOpen} /></dd></div>
-          <div><dt>Day range</dt><dd className="num">{formatPenn(cm.dayLow)} – {formatPenn(cm.dayHigh)}</dd></div>
-          <div><dt>Market cap</dt><dd><Money v={marketCap} compact /></dd></div>
-          <div><dt>Dividend (per market day)</dt><dd>{c.dividendPerDay ? formatPct(c.dividendPerDay, 2, false) : 'None'}</dd></div>
-          <div><dt>Volatility</dt><dd>{c.volPerDay >= 0.03 ? 'High' : c.volPerDay >= 0.02 ? 'Medium' : 'Low'}</dd></div>
-          <div><dt>Next earnings</dt><dd>{new Date(earningsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</dd></div>
-        </dl>
-      </div>
-
-      <div className="section">
-        <h2 className="section-title">Fundamentals</h2>
-        <dl className="card kv" style={{ margin: 0 }}>
-          <div><dt>P/E ratio</dt><dd className="num">{eps > 0 ? (cm.price / eps).toFixed(1) : 'n/m (loss)'}</dd></div>
-          <div><dt>EPS (annual)</dt><dd><Money v={eps} /></dd></div>
-          <div><dt>Revenue (annual)</dt><dd><Money v={revenue} compact /></dd></div>
-          <div><dt>Net margin</dt><dd className="num">{formatPct(eps < 0 ? -Math.abs(c.fundamentals.netMargin) : Math.abs(c.fundamentals.netMargin), 1, false)}</dd></div>
-          <div><dt>Debt / equity</dt><dd className="num">{c.fundamentals.debtToEquity.toFixed(2)}</dd></div>
-          <div><dt>Earnings reports</dt><dd>{c.earningsEveryDays === 7 ? 'Weekly' : `Every ${c.earningsEveryDays / 7} weeks`}</dd></div>
-        </dl>
-        <div className="note" style={{ marginTop: 6 }}>EPS updates with each earnings report. Fictional figures for a fictional company.</div>
-      </div>
-
-      <div className="section">
-        <h2 className="section-title">About</h2>
-        <p style={{ margin: '0 0 6px', fontStyle: 'italic' }}>&ldquo;{c.tagline}&rdquo;</p>
-        <p style={{ margin: 0, lineHeight: 1.5, fontSize: '0.92em' }}>{c.profile}</p>
-        <p className="note">CEO {c.ceo} · Founded {c.founded} · {c.sharesOutstanding.toLocaleString()} shares outstanding</p>
-      </div>
-
-      <div className="section">
-        <h2 className="section-title">In the news</h2>
-        {related.length === 0 ? <div className="note">No recent coverage.</div> : (
-          <ul className="list">{related.map((a) => (
-            <li key={a.id}><button className="row" onClick={() => nav.go(`/app/times/article/${a.id}`)}>
-              <span className="grow"><span className="t1" style={{ display: 'block', whiteSpace: 'normal' }}>{a.headline}</span><span className="t2" style={{ display: 'block' }}>{a.label === 'rumor' ? 'RUMOR · ' : ''}{timeAgo(a.at, now)}</span></span>
-            </button></li>
-          ))}</ul>
         )}
       </div>
+      <LineChart bare points={points} label={`${c.ticker} price, ${when}`} baseline={base} height={200} onScrub={setScrub} upColor={RH_UP} downColor={RH_DOWN} />
+      <RangeBar label="Chart range" value={range} onChange={setRange} options={['1H', '4H', '1D', '1W'] as Range[]} />
+      <div className="note" style={{ padding: '6px 20px 0' }}>Market time: 1 market day = {state.config.ticksPerDay.toLocaleString()} ticks{state.config.tickMs !== 60_000 ? ' (accelerated in this demo)' : ''}.</div>
 
-      <div style={{ position: 'sticky', bottom: 0, padding: '12px 18px', background: 'linear-gradient(180deg, transparent, var(--app-bg) 30%)', boxShadow: '0 90px 0 0 var(--app-bg)' }}>
-        <div className="btn-row">
-          <button className="btn" onClick={() => setSide('buy')} disabled={halted}>Buy</button>
-          <button className="btn secondary" onClick={() => setSide('sell')} disabled={halted || !pos}>Sell</button>
-        </div>
+      {pos && (
+        <>
+          <h2 className="rh-h2">Your position</h2>
+          <div className="rh-pos">
+            <div><dt>Your market value</dt><dd className="num rh-pos-big">{formatPenn(posValue)}</dd></div>
+            <div><dt>Your average cost</dt><dd className="num rh-pos-big">{formatPenn(Math.round(pos.costBasis / pos.qty))}</dd></div>
+          </div>
+          <dl className="rh-stats one">
+            <div><dt>Shares</dt><dd className="num">{pos.qty.toLocaleString()}</dd></div>
+            <div><dt>Today&rsquo;s return</dt><dd className="num"><Change pct={ch.pct} abs={pos.qty * ch.abs} /></dd></div>
+            <div><dt>Total return</dt><dd className="num"><Change pct={posValue / pos.costBasis - 1} abs={posValue - pos.costBasis} /></dd></div>
+            <div><dt>Portfolio diversity</dt><dd className="num">{formatPct(nw.total ? posValue / nw.total : 0, 1, false)}</dd></div>
+          </dl>
+        </>
+      )}
+
+      <h2 className="rh-h2">About</h2>
+      <div style={{ padding: '0 20px' }}>
+        <p style={{ margin: '0 0 6px', lineHeight: 1.5 }}>
+          {more ? c.profile : `${c.profile.slice(0, 150)}${c.profile.length > 150 ? '…' : ''}`}{' '}
+          {c.profile.length > 150 && <button className="rh-link" onClick={() => setMore(!more)}>{more ? 'Show less' : 'Show more'}</button>}
+        </p>
+        <p className="note" style={{ fontStyle: 'italic', margin: 0 }}>&ldquo;{c.tagline}&rdquo;</p>
       </div>
+      <dl className="rh-stats">
+        <div><dt>CEO</dt><dd>{c.ceo}</dd></div>
+        <div><dt>Founded</dt><dd>{c.founded}</dd></div>
+        <div><dt>Sector</dt><dd>{SECTORS[c.sector].short}</dd></div>
+        <div><dt>Industry</dt><dd style={{ textAlign: 'right' }}>{c.industry}</dd></div>
+        <div><dt>Size</dt><dd>{TIERS[c.tier].label}</dd></div>
+        <div><dt>Shares out</dt><dd className="num">{formatCount(c.sharesOutstanding)}</dd></div>
+      </dl>
+
+      <h2 className="rh-h2">Key statistics</h2>
+      <dl className="rh-stats">
+        <div><dt>Market cap</dt><dd className="num">{formatPenn(marketCap, { compact: true })}</dd></div>
+        <div><dt>P/E ratio</dt><dd className="num">{eps > 0 ? (cm.price / eps).toFixed(1) : '—'}</dd></div>
+        <div><dt>Open</dt><dd className="num">{formatPenn(cm.dayOpen)}</dd></div>
+        <div><dt>Dividend/day</dt><dd className="num">{c.dividendPerDay ? formatPct(c.dividendPerDay, 2, false) : '—'}</dd></div>
+        <div><dt>Today&rsquo;s high</dt><dd className="num">{formatPenn(cm.dayHigh)}</dd></div>
+        <div><dt>Today&rsquo;s low</dt><dd className="num">{formatPenn(cm.dayLow)}</dd></div>
+        <div><dt>Volatility</dt><dd>{c.volPerDay >= 0.03 ? 'High' : c.volPerDay >= 0.02 ? 'Medium' : 'Low'}</dd></div>
+        <div><dt>Next earnings</dt><dd>{new Date(earningsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</dd></div>
+      </dl>
+
+      <h2 className="rh-h2">Fundamentals</h2>
+      <dl className="rh-stats">
+        <div><dt>EPS (annual)</dt><dd className="num">{formatPenn(eps)}</dd></div>
+        <div><dt>Revenue</dt><dd className="num">{formatPenn(revenue, { compact: true })}</dd></div>
+        <div><dt>Net margin</dt><dd className="num">{formatPct(eps < 0 ? -Math.abs(c.fundamentals.netMargin) : Math.abs(c.fundamentals.netMargin), 1, false)}</dd></div>
+        <div><dt>Debt/equity</dt><dd className="num">{c.fundamentals.debtToEquity.toFixed(2)}</dd></div>
+        <div><dt>Reports</dt><dd>{c.earningsEveryDays === 7 ? 'Weekly' : `Every ${c.earningsEveryDays / 7} wks`}</dd></div>
+        <div><dt>Status</dt><dd>{eps > 0 ? 'Profitable' : 'Loss-making'}</dd></div>
+      </dl>
+      <div className="note" style={{ padding: '6px 20px 0' }}>EPS updates with each earnings report. Fictional figures for a fictional company.</div>
+
+      <h2 className="rh-h2">News</h2>
+      {related.length === 0 ? <div className="note" style={{ padding: '0 20px' }}>No recent coverage.</div> : (
+        <ul className="rh-list">{related.map((a) => (
+          <li key={a.id}><button className="rh-row" onClick={() => nav.go(`/app/times/article/${a.id}`)}>
+            <span className="grow">
+              <span className="t2" style={{ display: 'block', fontWeight: 700 }}>Jottonia Times <span style={{ fontWeight: 400 }}>· {timeAgo(a.at, now)}</span>{a.label === 'rumor' ? ' · RUMOR' : ''}</span>
+              <span className="t1" style={{ display: 'block', whiteSpace: 'normal', marginTop: 2 }}>{a.headline}</span>
+            </span>
+          </button></li>
+        ))}</ul>
+      )}
+
+      <div className="rh-bottom">
+        <button className="rh-cta" onClick={() => (pos ? setTradeMenu(true) : setSide('buy'))} disabled={halted}>{halted ? 'Trading halted' : pos ? 'Trade' : 'Buy'}</button>
+      </div>
+      {tradeMenu && (
+        <Sheet onClose={() => setTradeMenu(false)} label={`Trade ${ticker}`}>
+          <div style={{ display: 'grid', gap: 10, ...robinTheme, ...tone(change >= 0) }}>
+            <button className="rh-cta" autoFocus onClick={() => { setTradeMenu(false); setSide('buy'); }}>Buy</button>
+            <button className="rh-cta ghost" onClick={() => { setTradeMenu(false); setSide('sell'); }}>Sell</button>
+          </div>
+        </Sheet>
+      )}
       {side && <OrderSheet ticker={ticker} initialSide={side} onClose={() => setSide(null)} />}
       {alertOpen && <AlertSheet ticker={ticker} onClose={() => setAlertOpen(false)} />}
-    </>
+    </div>
   );
 }
 
+const formatCount = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n.toLocaleString();
+
+/** Full-screen order ticket: edit → review → swipe up to submit → filled. */
 function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialSide: Side; onClose: () => void }) {
   const { state, actions } = useGame();
   const [busy, setBusy] = useState(false);
-  const [side, setSide] = useState<Side>(initialSide);
-  const [qtyText, setQtyText] = useState('10');
+  const [side] = useState<Side>(initialSide);
+  const [step, setStep] = useState<'edit' | 'review'>('edit');
+  const [qtyText, setQtyText] = useState('');
   const [done, setDone] = useState<Execution | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [key] = useState(() => idemKey('order'));
-  const qty = /^\d+$/.test(qtyText) ? Number(qtyText) : NaN;
-  const pv = previewOrder(state, { ticker, side, qty })!;
-  const c = COMPANY_BY_TICKER[ticker];
+  const dlg = useRef<HTMLDivElement>(null);
+  const qty = /^\d+$/.test(qtyText) ? Number(qtyText) : 0;
+  const pv = previewOrder(state, { ticker, side, qty: qty || 1 })!;
+  const owned = state.player!.positions[ticker]?.qty ?? 0;
+  const cash = playerNetWorth(state).cash;
+  const verb = side === 'buy' ? 'Buy' : 'Sell';
+  const errs = qty ? pv.errors : ['invalid_quantity' as const];
 
-  if (done) {
-    return (
-      <Sheet onClose={onClose} label="Order filled">
-        <div style={{ textAlign: 'center', padding: '10px 0 4px', ...robinTheme }}>
-          <div style={{ width: 64, height: 64, borderRadius: 32, background: 'var(--up)', color: '#04140d', display: 'grid', placeItems: 'center', margin: '0 auto' }}><Icon name="check" size={34} weight={3} /></div>
-          <h2 style={{ margin: '12px 0 4px' }}>Order filled</h2>
-          <p style={{ margin: 0 }}>{done.side === 'buy' ? 'Bought' : 'Sold'} {done.qty.toLocaleString()} {ticker} at <strong className="num">{formatPenn(done.price)}</strong></p>
-          <p className="note">Fee {formatPenn(done.fee)} · {done.side === 'buy' ? 'Total cost' : 'Proceeds'} {formatPenn(Math.abs(done.net))}{done.realizedPnl !== undefined ? ` · Realised ${formatPenn(done.realizedPnl, { sign: true })}` : ''}</p>
-          <button className="btn" onClick={onClose} autoFocus>Done</button>
-        </div>
-      </Sheet>
-    );
-  }
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    (dlg.current?.querySelector('[data-autofocus]') as HTMLElement | null)?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (step === 'review' && !done) setStep('edit'); else onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => { window.removeEventListener('keydown', onKey, true); prev?.focus?.(); };
+  }, [onClose, step, done]);
 
   const submit = async () => {
+    if (busy) return;
     setError(null);
     setBusy(true);
     try {
       const r = await actions.placeOrder({ ticker, side, qty, idempotencyKey: key, expectedTick: pv.quote.tick });
       if (r.ok) setDone(r.execution);
-      else setError(ORDER_ERROR_TEXT[r.error] ?? r.error);
+      else { setError(ORDER_ERROR_TEXT[r.error] ?? r.error); setStep('edit'); }
     } catch (e) {
       setError(`Couldn't reach Robin U: ${(e as Error).message}. Your order was not placed.`);
     } finally { setBusy(false); }
   };
 
   return (
-    <Sheet onClose={onClose} label={`${side === 'buy' ? 'Buy' : 'Sell'} ${ticker}`}>
-      <div style={robinTheme}>
-        <h2 style={{ margin: '0 0 4px' }}>{side === 'buy' ? 'Buy' : 'Sell'} {c.name}</h2>
-        <p className="note" style={{ marginTop: 0 }}>Market order · fills instantly at the simulated dealer&rsquo;s price</p>
-        <Segmented label="Order side" value={side} onChange={setSide} options={[{ value: 'buy', label: 'Buy' }, { value: 'sell', label: 'Sell' }]} />
-        <label htmlFor="qty" style={{ display: 'block', fontWeight: 600, margin: '14px 0 6px' }}>Shares</label>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn small secondary" aria-label="Decrease" onClick={() => setQtyText(String(Math.max(1, (qty || 1) - (qty > 100 ? 10 : 1))))}><Icon name="minus" size={18} /></button>
-          <input id="qty" className="input num" inputMode="numeric" value={qtyText} onChange={(e) => setQtyText(e.target.value.replace(/[^\d]/g, '').slice(0, 9))} style={{ textAlign: 'center', fontSize: '1.3em', fontWeight: 700 }} />
-          <button className="btn small secondary" aria-label="Increase" onClick={() => setQtyText(String((qty || 0) + (qty >= 100 ? 10 : 1)))}><Icon name="plus" size={18} /></button>
-          <button className="btn small secondary" onClick={() => setQtyText(String(pv.maxAffordable))} disabled={pv.maxAffordable < 1}>Max</button>
+    <div className="rh-order" role="dialog" aria-modal="true" aria-label={done ? 'Order filled' : `${verb} ${ticker}`} ref={dlg} style={{ ...robinTheme, ...tone(side === 'buy') }}>
+      {done ? (
+        <div className="rh-order-body" style={{ display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0 24px' }}>
+          <div>
+            <div className="rh-check" aria-hidden="true"><Icon name="check" size={40} weight={3} /></div>
+            <h2 style={{ margin: '18px 0 6px', fontSize: '1.6em' }}>Order filled</h2>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>You {done.side === 'buy' ? 'bought' : 'sold'} {done.qty.toLocaleString()} {done.qty === 1 ? 'share' : 'shares'} of {ticker} at <strong className="num">{formatPenn(done.price)}</strong>.</p>
+            <p className="note">Fee {formatPenn(done.fee)} · {done.side === 'buy' ? 'Total cost' : 'Credit'} {formatPenn(Math.abs(done.net))}{done.realizedPnl !== undefined ? ` · Realised ${formatPenn(done.realizedPnl, { sign: true })}` : ''}</p>
+          </div>
+          <div style={{ alignSelf: 'end', width: '100%' }}><button className="rh-cta" data-autofocus onClick={onClose}>Done</button></div>
         </div>
-        <dl className="card kv" style={{ margin: '14px 0' }}>
-          <div><dt>Bid / Ask</dt><dd className="num">{formatPenn(pv.quote.bid)} / {formatPenn(pv.quote.ask)}</dd></div>
-          <div><dt>Est. price / share</dt><dd><Money v={pv.price} /></dd></div>
-          <div><dt>Size slippage</dt><dd className="num">{pv.slippageBps.toFixed(1)} bps</dd></div>
-          <div><dt>Fee</dt><dd><Money v={pv.fee} /></dd></div>
-          <div><dt>{side === 'buy' ? 'Estimated total' : 'Estimated proceeds'}</dt><dd style={{ fontSize: '1.15em' }}><Money v={Math.abs(pv.net)} /></dd></div>
-          <div><dt>{side === 'buy' ? 'Buying power' : 'Shares owned'}</dt><dd className="num">{side === 'buy' ? formatPenn(playerNetWorth(state).cash) : (state.player!.positions[ticker]?.qty ?? 0).toLocaleString()}</dd></div>
-        </dl>
-        {(pv.errors.length > 0 || error) && (
-          <div role="alert" className="note" style={{ color: 'var(--down)', marginBottom: 10 }}>{error ?? ORDER_ERROR_TEXT[pv.errors[0]]}</div>
-        )}
-        <button className="btn" onClick={submit} disabled={busy || pv.errors.length > 0}>Confirm {side === 'buy' ? 'purchase' : 'sale'}</button>
-        <p className="note">Quote for market tick #{pv.quote.tick}. If the market ticks before you confirm, you&rsquo;ll be asked to review the new price. Large orders move the price against you; a buy-then-sell round trip always costs the spread, slippage and fees.</p>
-      </div>
-    </Sheet>
+      ) : (
+        <>
+          <div className="rh-top">
+            <button className="rh-icon-btn" onClick={step === 'review' ? () => setStep('edit') : onClose} aria-label={step === 'review' ? 'Edit order' : 'Close'}>
+              <Icon name={step === 'review' ? 'back' : 'close'} size={22} />
+            </button>
+          </div>
+          <div className="rh-order-body">
+            <h2 className="rh-order-title">{verb} {ticker}</h2>
+            <div className="rh-field"><span>Order type</span><span className="rh-muted-strong">Market order</span></div>
+            <div className="rh-field">
+              <label htmlFor="qty">Shares</label>
+              {step === 'edit'
+                ? <input id="qty" data-autofocus className="rh-qty num" inputMode="numeric" placeholder="0" autoComplete="off" value={qtyText}
+                  onChange={(e) => setQtyText(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !errs.length) setStep('review'); }} />
+                : <span className="rh-qty num" style={{ width: 'auto' }}>{qty.toLocaleString()}</span>}
+            </div>
+            <div className="rh-field"><span style={{ color: 'var(--rh)' }}>Market price</span><span className="num">{formatPenn(pv.quote.mid)}</span></div>
+            {step === 'edit' && (
+              <div className="rh-chips">
+                {[1, 10, 100].map((n) => <button key={n} onClick={() => setQtyText(String(n))}>{n}</button>)}
+                <button onClick={() => setQtyText(String(side === 'buy' ? pv.maxAffordable : owned))} disabled={(side === 'buy' ? pv.maxAffordable : owned) < 1}>Max</button>
+              </div>
+            )}
+            <div className="rh-field total"><span>{side === 'buy' ? 'Estimated cost' : 'Estimated credit'}</span><span className="num">{qty ? formatPenn(Math.abs(pv.net)) : formatPenn(0)}</span></div>
+            {step === 'review' && (
+              <div style={{ padding: '14px 20px' }}>
+                <p style={{ margin: '0 0 10px', lineHeight: 1.5 }}>
+                  You are placing a market order to {side} {qty.toLocaleString()} {qty === 1 ? 'share' : 'shares'} of {ticker}. It fills at the dealer&rsquo;s price on market tick #{pv.quote.tick}; if the market ticks first you&rsquo;ll be asked to review the new price.
+                </p>
+                <dl className="rh-stats one" style={{ padding: 0 }}>
+                  <div><dt>Bid / ask</dt><dd className="num">{formatPenn(pv.quote.bid)} / {formatPenn(pv.quote.ask)}</dd></div>
+                  <div><dt>Est. price per share</dt><dd className="num">{formatPenn(pv.price)}</dd></div>
+                  <div><dt>Size slippage</dt><dd className="num">{pv.slippageBps.toFixed(1)} bps</dd></div>
+                  <div><dt>Fee</dt><dd className="num">{formatPenn(pv.fee)}</dd></div>
+                </dl>
+              </div>
+            )}
+            {qty > 0 && (pv.errors.length > 0 || error) && (
+              <div role="alert" className="note" style={{ color: RH_DOWN, padding: '10px 20px' }}>{error ?? ORDER_ERROR_TEXT[pv.errors[0]]}</div>
+            )}
+          </div>
+          <div className="rh-order-foot">
+            {step === 'edit' ? (
+              <>
+                <div className="note" style={{ textAlign: 'center', marginBottom: 10 }}>
+                  {side === 'buy' ? `${formatPenn(cash)} buying power available` : `${owned.toLocaleString()} ${owned === 1 ? 'share' : 'shares'} available`}
+                </div>
+                <button className="rh-cta" onClick={() => setStep('review')} disabled={errs.length > 0}>Review order</button>
+              </>
+            ) : <SwipeToSubmit busy={busy} disabled={pv.errors.length > 0} onSubmit={submit} />}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Swipe up (touch/mouse) or press Enter/Space (keyboard) to submit. */
+function SwipeToSubmit({ onSubmit, busy, disabled }: { onSubmit: () => void; busy: boolean; disabled: boolean }) {
+  const [dy, setDy] = useState(0);
+  const start = useRef<number | null>(null);
+  const THRESHOLD = -70;
+  return (
+    <div className="rh-swipe">
+      <button className="rh-swipe-knob" data-autofocus disabled={busy || disabled}
+        style={{ transform: `translateY(${dy}px)`, transition: start.current == null ? undefined : 'none' }}
+        aria-label="Submit order. Swipe up, or press Enter."
+        onPointerDown={(e) => { start.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerMove={(e) => { if (start.current != null) setDy(Math.min(0, Math.max(-96, e.clientY - start.current))); }}
+        onPointerUp={() => { const fire = dy <= THRESHOLD; start.current = null; setDy(0); if (fire) onSubmit(); }}
+        onPointerCancel={() => { start.current = null; setDy(0); }}
+        onClick={(e) => { if (e.detail === 0) onSubmit(); }}>
+        <Icon name="up" size={26} weight={3} />
+      </button>
+      <div className="rh-swipe-label">{busy ? 'Submitting…' : 'Swipe up to submit'}</div>
+    </div>
   );
 }
 

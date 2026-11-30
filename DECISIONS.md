@@ -63,6 +63,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 
 | C-003 | Friend hit "email rate limit exceeded" on sign-in | Guest play (anonymous auth, upgradeable to email); custom SMTP since configured (A-014) |
 
+| C-005 | "Robin U as close as possible to the real broker app — it's the whole pun" | Parody redesign: black canvas, one big balance, bare scrubbable line, whole screen turns green/orange-red with the day, range pills, price pills, Trade button, full-screen order ticket with Review → swipe-up-to-submit. **Own** name, robin-in-mortarboard mark, colours (#1ed36f / #ff5a3c), Inter font and code; no copied logo, artwork, proprietary font or pixel layouts; in-app line says it's a parody, not affiliated. Flagged for rights review before launch. |
 | C-004 | "League sounds weird — make it more VIP List" | Player-facing rename: League → VIP List, invite code → VIP pass, Friends tab → VIP |
 
 ## Rejected

@@ -19,6 +19,7 @@ const paths: Record<string, ReactNode> = {
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
   chain: <><path d="M9 15l-2 2a3 3 0 01-4-4l3-3a3 3 0 014 0" /><path d="M15 9l2-2a3 3 0 014 4l-3 3a3 3 0 01-4 0" /><path d="M9 15l6-6" /></>,
   back: <path d="M15 5l-7 7 7 7" />,
+  up: <path d="M5 15l7-7 7 7" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   search: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></>,
   bell: <><path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z" /><path d="M10 20a2 2 0 004 0" /></>,

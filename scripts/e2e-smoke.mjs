@@ -101,11 +101,21 @@ try {
     await page.locator('[data-app="robinu"]').getByRole('button', { name: 'Buy', exact: true }).click();
     await page.getByRole('dialog').getByLabel('Shares').fill('100');
     await shot(page, '07-order-preview');
-    await page.getByRole('button', { name: 'Confirm purchase' }).click();
+    await page.getByRole('button', { name: 'Review order' }).click();
+    await shot(page, '07b-order-review');
+    await page.getByRole('button', { name: /Submit order/ }).press('Enter'); // keyboard path of swipe-up-to-submit
     await page.getByRole('heading', { name: 'Order filled' }).waitFor();
     await shot(page, '08-order-filled');
     await page.getByRole('button', { name: 'Done' }).click();
+    await page.locator('[data-app="robinu"] .app-scroll').evaluate((el) => { el.scrollTop = 0; });
+    await page.waitForTimeout(3500); // let the fill banner clear
     await shot(page, '09-stock-detail');
+    await page.evaluate(() => { location.hash = '#/app/robinu'; });
+    await page.getByRole('heading', { name: 'Investing' }).waitFor();
+    await page.getByRole('heading', { name: 'Stocks' }).waitFor();
+    await shot(page, '09b-robinu-home');
+    await page.evaluate((t) => { location.hash = `#/app/robinu/stock/${t}`; }, ticker);
+    await page.locator('[data-app="robinu"]').getByRole('button', { name: 'Trade', exact: true }).waitFor();
   });
   await step('buy a gold chain on Jotazon', async () => {
     await page.getByRole('button', { name: 'Home' }).click();
@@ -142,7 +152,7 @@ try {
     await page.getByRole('button', { name: 'Switch to Robin U' }).waitFor();
     await shot(page, '14-switcher');
     await page.getByRole('button', { name: 'Switch to Robin U' }).click();
-    await page.getByRole('button', { name: 'Buy', exact: true }).waitFor(); // state preserved: still on stock page
+    await page.locator('[data-app="robinu"]').getByRole('button', { name: 'Trade', exact: true }).waitFor(); // state preserved: still on stock page
   });
   await step('progress persists across reload', async () => {
     await page.reload();
@@ -197,8 +207,10 @@ try {
     await dp.getByRole('button', { name: 'Enter Jottonia' }).click();
     await dp.getByRole('complementary', { name: 'Market tape' }).waitFor();
     await dp.goto(`${BASE}play/#/app/robinu/stock/PXVT`);
-    await dp.getByText(/Pixelvault Systems · Information Technology · IT Services · Mega cap/).waitFor();
+    await dp.getByRole('heading', { name: 'Pixelvault Systems' }).waitFor();
+    await dp.getByText('IT Services').waitFor();
     await dp.getByRole('heading', { name: 'Fundamentals' }).waitFor();
+    await dp.getByRole('heading', { name: 'Key statistics' }).waitFor();
     await dp.screenshot({ path: `${OUT}/20-desktop-stock.png` });
     await dp.goto(`${BASE}play/#/app/robinu/markets/utilities`);
     await dp.getByText(/\d+ compan(y|ies)/).first().waitFor();

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.1] — 2026-11-30 — Robin U redesign
+### Changed
+- **Robin U looks like a real modern broker app (parody):** black canvas, one big balance that follows your finger along a bare line chart, the whole screen turns green on up days and orange-red on down days, 1D/1W/1M/ALL range pills, Buying power row, Stocks and Watchlist rows with sparklines and price pills, Top movers cards.
+- Stock pages: big price, scrubbable chart, Your position, About with Show more, Key statistics, Fundamentals and News, with a Trade button (Buy/Sell).
+- **Full-screen order ticket:** shares with quick 1/10/100/Max, market price, estimated cost → Review order → **swipe up to submit** (or press Enter) → Order filled.
+
 ## [0.7.0] — 2026-11-30 — 1,000 companies, 11 sectors
 ### Added
 - **The Jottonia Exchange lists 1,000 companies online** (36 in the offline demo), generated deterministically from a 2,000-company universe: 11 real-world-style sectors, ~50 industries, five size tiers from mega caps to penny stocks.

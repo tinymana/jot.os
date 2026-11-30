@@ -28,7 +28,7 @@ export interface AppDef {
  * no app keeps its own balance. "later" apps are registered as locked teasers only.
  */
 export const APPS: AppDef[] = [
-  { id: 'robinu', statusBg: '#07110d', name: 'Robin U', icon: 'chart', tile: 'linear-gradient(145deg,#1fd49a,#0c7a58)', permissions: ['market:read', 'market:trade', 'ledger:read'], availability: 'mvp', dock: true, component: lazy(() => import('../apps/RobinU')) },
+  { id: 'robinu', statusBg: '#000000', name: 'Robin U', icon: 'chart', tile: 'linear-gradient(145deg,#1ed36f,#0a7a3c)', permissions: ['market:read', 'market:trade', 'ledger:read'], availability: 'mvp', dock: true, component: lazy(() => import('../apps/RobinU')) },
   { id: 'bank', statusBg: '#0e1836', name: 'Bank of Jottonia', icon: 'bank', tile: 'linear-gradient(145deg,#26386c,#0d1838)', tileInk: '#ecc976', permissions: ['ledger:read'], availability: 'mvp', dock: true, component: lazy(() => import('../apps/Bank')) },
   { id: 'times', statusBg: '#f6f1e4', name: 'Jottonia Times', icon: 'news', tile: 'linear-gradient(145deg,#f6f0e1,#d9cfb6)', tileInk: '#1d1a14', statusInk: '#1d1a14', permissions: ['news:read', 'market:read'], availability: 'mvp', dock: true, component: lazy(() => import('../apps/Times')) },
   { id: 'jotazon', statusBg: '#121016', name: 'Jotazon', icon: 'bag', tile: 'linear-gradient(145deg,#ffb347,#e2731c)', tileInk: '#2a1300', permissions: ['store:buy', 'ledger:read'], availability: 'mvp', dock: true, component: lazy(() => import('../apps/Jotazon')) },
