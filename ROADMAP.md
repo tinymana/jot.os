@@ -38,7 +38,10 @@ Each phase ends with a milestone report and an approval gate.
 - [x] Server rate limits on orders and purchases
 - [x] Sunday reset as an event: recap screen, weekly honours + Times story, daily market brief
 - [x] Monthly rounds (12/year), Top 100 All-Time BallerJottonians, automated wipe notices in the Times
-- [ ] **Market expansion:** 11 real-market sectors with industries; 1,000 → 2,000 listed companies (tiered simulation within free-tier limits); fundamentals (revenue, EPS, P/E, debt, dividends); Robin U screener & sector indices
+- [x] Reliability pass: health check, nightly backups, watchdog, reset rehearsal, load test
+- [x] Retention pack: divisions, rank alerts, public Citizen IDs
+- [x] Friends Beta basics: passcode sign-in, in-game feedback, beta notices
+- [x] **Market expansion:** 11 real-market sectors with industries; 1,000 → 2,000 listed companies (tiered simulation within free-tier limits); fundamentals (revenue, EPS, P/E, debt, dividends); Robin U screener & sector indices
 - [ ] **Player-founded companies & IPOs:** incorporate for a fee, issue shares, set dividend policy; companies can fail; reset each round
 - [ ] 50 companies, 100 goods; balance across thousands of seasons
 - [ ] Optional web push with explicit opt-in

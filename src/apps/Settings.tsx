@@ -122,9 +122,16 @@ export default function Settings(_: AppProps) {
           <Toggle label="Banners" hint="Show alerts at the top of the screen. Inbox always keeps them." checked={s.banners} onChange={(v) => set('banners', v)} />
           <Toggle label="Daily market brief" hint="One summary of the Jot market each market day." checked={s.notifyBrief !== false} onChange={(v) => set('notifyBrief', v)} />
           <Toggle label="Round ending reminder" hint="One heads-up 24 hours before the monthly reset." checked={s.notifySeason !== false} onChange={(v) => set('notifySeason', v)} />
+          <Toggle label="Rank alerts" hint="When you climb, take #1, or enter/leave the promotion or relegation zone. At most one every 30 minutes." checked={s.notifyRank !== false} onChange={(v) => set('notifyRank', v)} />
           <Toggle label="Quiet hours (10pm–8am)" checked={s.quietHours} onChange={(v) => set('quietHours', v)} />
         </div>
         <p className="note">No streaks, no guilt. Every alert reflects a real event in the simulation.</p>
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Friends Beta <span className="beta-pill" style={{ marginLeft: 6, verticalAlign: 'middle' }}>BETA</span></h2>
+        <p className="note" style={{ marginTop: 0 }}>JotOS is in a Friends Beta: things may change, break or be reset while we tune the game. Spenn stays fictional. Spotted a bug or have an idea? Tell us — it goes straight to the developers.</p>
+        <FeedbackButton />
       </div>
 
       <div className="section">
@@ -185,6 +192,48 @@ export default function Settings(_: AppProps) {
         </Sheet>
       )}
     </div>
+  );
+}
+
+const APP_VERSION = `${import.meta.env.VITE_COMMIT ?? 'dev'} · economy ${ECONOMY_VERSION}`;
+
+function FeedbackButton() {
+  const { actions, mode, state } = useGame();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<'bug' | 'idea' | 'other'>('bug');
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const ERR: Record<string, string> = { rate_limited: 'Thanks — that’s a lot of feedback for one hour! Try again a bit later.', bad_length: 'Write a few words (up to 2,000 characters).' };
+  return (
+    <>
+      <button className="btn" onClick={() => { setOpen(true); setMsg(null); }}>Send feedback</button>
+      {msg?.ok && <p role="status" className="note" style={{ color: 'var(--up)' }}>{msg.text}</p>}
+      {open && (
+        <Sheet onClose={() => setOpen(false)} label="Send feedback">
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            if (text.trim().length < 3) return;
+            setBusy(true);
+            const r = await actions.sendFeedback(kind, text.trim(), {
+              route: window.location.hash, mode, version: APP_VERSION, tick: state.market.tick, round: state.season.id,
+              ua: navigator.userAgent, viewport: `${window.innerWidth}x${window.innerHeight}`, citizen: state.player?.displayName ?? null,
+            }).catch((err: Error) => ({ ok: false, error: err.message }));
+            setBusy(false);
+            if (r.ok) { setOpen(false); setText(''); setMsg({ ok: true, text: 'Thanks! Your feedback reached the developers.' }); }
+            else setMsg({ ok: false, text: ERR[r.error ?? ''] ?? `Couldn’t send: ${r.error ?? 'unknown error'}` });
+          }}>
+            <h2 style={{ marginTop: 0 }}>Send feedback</h2>
+            <Segmented label="Feedback type" value={kind} onChange={setKind} options={[{ value: 'bug', label: 'Bug' }, { value: 'idea', label: 'Idea' }, { value: 'other', label: 'Other' }]} />
+            <label htmlFor="fb-text" style={{ display: 'block', fontWeight: 600, margin: '14px 0 6px' }}>{kind === 'bug' ? 'What happened? What did you expect?' : kind === 'idea' ? 'What would make JotOS better?' : 'Tell us anything'}</label>
+            <textarea id="fb-text" className="input" rows={6} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoFocus style={{ resize: 'vertical', fontFamily: 'inherit' }} />
+            <p className="note">We attach the screen you were on, your device type and the game version — never your email.</p>
+            {msg && !msg.ok && <p role="alert" className="note" style={{ color: 'var(--down)' }}>{msg.text}</p>}
+            <button className="btn" type="submit" disabled={busy || text.trim().length < 3}>{busy ? 'Sending…' : 'Send'}</button>
+          </form>
+        </Sheet>
+      )}
+    </>
   );
 }
 

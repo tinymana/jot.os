@@ -3,7 +3,10 @@
 ## [0.8.0] — 2026-12-01 — Passcode sign-in, divisions (server), reliability
 ### Added
 - **Sign in with email + a 6-digit passcode** on a phone-style keypad. No more emailed links. Guests can keep their citizen by adding an email and passcode; signed-in citizens can change their passcode in Citizen ID.
-- Divisions (Bronze → Jottonia Elite, groups of 30, promotion/relegation) and rank-change alerts in the engine and on the server; public Citizen ID data (`jotos_profile`). Screens coming next.
+- **Divisions** (Bronze → Silver → Gold → Platinum → Jottonia Elite, groups of 30, top 20% promoted / bottom 20% relegated each round; sitting a round out drops one division). Division card with ladder and zones on the Rich List; "My division / Everyone" boards online.
+- **Rank alerts** when you climb, take or lose #1, or enter/leave the promotion or relegation zone (max one per 30 min; toggle in Citizen ID).
+- **Tap any citizen** on the boards to see their Citizen ID: division, this round's stats, equipped items, biggest holdings, best trade, trophies and All-Time.
+- **Friends Beta:** "Send feedback" in Citizen ID (bug / idea / other, stored server-side with screen, device and version — never email); one-time beta welcome on the home screen; beta labels on the title screen and website.
 - Reliability: `jotos_health` check, nightly in-database backups (14 days), hourly GitHub watchdog, ops runbook (`docs/OPERATIONS.md`); rehearsed the 1 January round reset and a 50-citizen load test.
 ### Fixed
 - Gold "J" of the JOTTONIA / JotOS lettering no longer clipped.

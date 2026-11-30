@@ -6,7 +6,7 @@ import { CATALOG_BY_ID } from '../engine/catalog';
 import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
 import { DEFAULT_SETTINGS } from '../engine/game';
 import type {
-  AllTimeRow, AppNotification, ArchivedSeason, Avatar, Candle, CompanyMarket, Execution, GameState, InventoryItem, League, LeaderRow,
+  AllTimeRow, AppNotification, Division, ArchivedSeason, Avatar, Candle, CompanyMarket, Execution, GameState, InventoryItem, League, LeaderRow,
   LedgerTx, NewsArticle, Player, PriceAlert, Regime, SeasonAwards, SeasonInfo,
 } from '../engine/types';
 
@@ -221,6 +221,11 @@ export function applyLeagues(s: GameState, leagues: League[]): void {
 export function applyAllTime(s: GameState, data: { rows: AllTimeRow[]; me: AllTimeRow | null }): void {
   const fix = (r: AllTimeRow) => ({ ...r, total: Number(r.total), best: Number(r.best), live: Number(r.live), rounds: Number(r.rounds), rank: Number(r.rank) });
   s.remote = { ...(s.remote ?? emptyMirror().remote!), allTime: { rows: data.rows.map(fix), me: data.me ? fix(data.me) : null } };
+}
+
+export function applyDivision(s: GameState, d: Division | null): void {
+  const fixed = d ? { ...d, rows: d.rows.map((r) => ({ ...r, netWorth: Number(r.netWorth), fame: Number(r.fame), rank: Number(r.rank) })), size: Number(d.size), myRank: Number(d.myRank) } : undefined;
+  s.remote = { ...(s.remote ?? emptyMirror().remote!), division: fixed };
 }
 
 export function applyAwards(s: GameState, awards: SeasonAwards[]): void {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ACHIEVEMENTS, allTimeLocal, formatCountdown, formatPenn, formatPct, rank, roundLabel, type AllTimeRow, type LeaderRow } from '../engine';
+import { ACHIEVEMENTS, allTimeLocal, COMPANY_BY_TICKER, DIVISIONS, divisionName, formatCountdown, formatPenn, formatPct, rank, roundLabel, type AllTimeRow, type Division, type LeaderRow, type PublicProfile } from '../engine';
 import { prefs, useGame } from '../os/game';
 import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
@@ -18,6 +18,7 @@ type Metric = 'netWorth' | 'returnPct' | 'fame';
 export default function RichList({ sub }: AppProps) {
   const { state, now, actions } = useGame();
   const nav = useNav();
+  if (sub[0] === 'citizen' && sub[1]) return <div className="app-scroll" style={{ ...theme, background: 'var(--app-bg)' }}><CitizenProfile id={sub[1]} /></div>;
   const tab: Tab = sub[0] === 'join' ? 'friends' : (['friends', 'alltime', 'records', 'archive'] as const).find((t) => t === sub[0]) ?? 'round';
   useEffect(() => { actions.markTutorial('rich_list').catch(() => {}); }, []); // eslint-disable-line
   return (
@@ -36,40 +37,163 @@ export default function RichList({ sub }: AppProps) {
   );
 }
 
-function Board({ rows, metric }: { rows: LeaderRow[]; metric: Metric }) {
+function Board({ rows, metric, zones }: { rows: LeaderRow[]; metric: Metric; zones?: { promote: number; relegate: number } }) {
+  const nav = useNav();
   const fmt = (r: LeaderRow) => metric === 'netWorth' ? formatPenn(r.netWorth, { compact: true }) : metric === 'returnPct' ? formatPct(r.returnPct) : `★ ${r.fame.toLocaleString()}`;
+  const ranked = rank(rows, metric);
   return (
     <ol className="list" style={{ padding: '0 18px' }}>
-      {rank(rows, metric).map((r, i) => (
-        <li key={r.id} className="row" style={{ cursor: 'default', background: r.isPlayer ? 'var(--app-card-2)' : undefined, borderRadius: r.isPlayer ? 14 : 0, padding: r.isPlayer ? '12px 10px' : undefined }}
-          aria-current={r.isPlayer ? 'true' : undefined}>
-          <span style={{ width: 26, textAlign: 'center', fontWeight: 800, color: i < 3 ? 'var(--gold-400)' : 'var(--app-muted)' }}>{i === 0 ? <Icon name="crown" size={20} /> : i + 1}</span>
-          <Avatar avatar={r.avatar} size={36} />
-          <span className="grow">
-            <span className="t1" style={{ display: 'block' }}>{r.name}{r.isPlayer && ' (you)'}</span>
-            <span className="t2" style={{ display: 'block' }}>{r.isDemo ? <><span className="pill demo" style={{ fontSize: 9, padding: '1px 6px' }}>DEMO RIVAL</span> {r.blurb}</> : r.title}</span>
-          </span>
-          <span className="num" style={{ fontWeight: 700 }}>{fmt(r)}</span>
-        </li>
-      ))}
+      {ranked.map((r, i) => {
+        const zone = zones && metric === 'netWorth' ? (i < zones.promote ? 'up' : zones.relegate && i >= ranked.length - zones.relegate ? 'down' : null) : null;
+        return (
+          <li key={r.id}>
+            <button className={`row board-row${zone ? ` zone-${zone}` : ''}`} onClick={() => nav.go(`/app/richlist/citizen/${r.id}`)}
+              style={{ background: r.isPlayer ? 'var(--app-card-2)' : undefined, borderRadius: r.isPlayer ? 14 : 0, padding: r.isPlayer ? '12px 10px' : undefined }}
+              aria-current={r.isPlayer ? 'true' : undefined}
+              aria-label={`#${i + 1} ${r.name}${r.isPlayer ? ' (you)' : ''}, ${fmt(r)}${zone === 'up' ? ', promotion zone' : zone === 'down' ? ', relegation zone' : ''}. View Citizen ID`}>
+              <span style={{ width: 26, textAlign: 'center', fontWeight: 800, color: i < 3 ? 'var(--gold-400)' : 'var(--app-muted)' }}>{i === 0 ? <Icon name="crown" size={20} /> : i + 1}</span>
+              <Avatar avatar={r.avatar} size={36} />
+              <span className="grow" style={{ minWidth: 0 }}>
+                <span className="t1" style={{ display: 'block' }}>{r.name}{r.isPlayer && ' (you)'}</span>
+                <span className="t2" style={{ display: 'block' }}>{r.isDemo ? <><span className="pill demo" style={{ fontSize: 9, padding: '1px 6px' }}>DEMO RIVAL</span> {r.blurb}</> : r.title}</span>
+              </span>
+              {zone && <span className={`zone-tag ${zone}`} aria-hidden="true">{zone === 'up' ? '▲' : '▼'}</span>}
+              <span className="num" style={{ fontWeight: 700 }}>{fmt(r)}</span>
+            </button>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
+const TIER_COLORS = ['#c98b4a', '#c7ced9', '#ecc976', '#9fe3ff', '#ff8fd8'];
+
+function DivisionBadge({ tier, size = 'md' }: { tier: number; size?: 'sm' | 'md' }) {
+  return <span className={`div-badge ${size}`} style={{ '--tier': TIER_COLORS[tier] ?? TIER_COLORS[0] } as CSSProperties}>{divisionName(tier)}</span>;
+}
+
+function DivisionCard({ d }: { d: Division }) {
+  const { now, state } = useGame();
+  const toNext = d.myRank > d.promote && d.promote ? d.rows[d.promote - 1] : null;
+  const me = d.rows.find((r) => r.isPlayer);
+  return (
+    <div className="section" style={{ marginTop: 0 }}>
+      <div className="card div-card" style={{ '--tier': TIER_COLORS[d.tier] ?? TIER_COLORS[0] } as CSSProperties}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <DivisionBadge tier={d.tier} />
+          <span className="note">ends in {formatCountdown(state.season.endMs - now)}</span>
+        </div>
+        <div className="div-rank"><span className="num">#{d.myRank || '—'}</span> <span className="note">of {d.size} in your division</span></div>
+        <div className="div-ladder" aria-label={`Division ladder: ${DIVISIONS.join(', ')}`}>
+          {DIVISIONS.map((n, i) => <span key={n} className={i === d.tier ? 'on' : i < d.tier ? 'done' : ''} title={n} />)}
+        </div>
+        <p className="note" style={{ margin: '8px 0 0' }}>
+          {d.promote ? <>Top <strong>{d.promote}</strong> move up{d.tier >= DIVISIONS.length - 1 ? ' (you’re in the top division)' : ` to ${divisionName(d.tier + 1)}`}</> : 'Promotion needs at least 2 citizens'}
+          {d.relegate ? <> · bottom <strong>{d.relegate}</strong> drop{d.tier === 0 ? ' (Bronze can’t drop)' : ` to ${divisionName(d.tier - 1)}`}</> : null}. Sit a round out and you slip one division.
+        </p>
+        {toNext && me && <p className="note" style={{ margin: '6px 0 0' }}>{formatPenn(Math.max(0, toNext.netWorth - me.netWorth), { compact: true })} behind the promotion zone.</p>}
+      </div>
+    </div>
+  );
+}
+
 function RoundBoard() {
-  const { mode, leaderboard } = useGame();
+  const { mode, leaderboard, division } = useGame();
   const [metric, setMetric] = useState<Metric>('netWorth');
+  const d = division();
+  const [view, setView] = useState<'division' | 'everyone'>('division');
+  const showDivision = !!d && view === 'division';
   return (
     <>
+      {d && <DivisionCard d={d} />}
+      {d && mode === 'online' && (
+        <div className="section" style={{ marginTop: 0 }}>
+          <Segmented label="Board" value={view} onChange={setView} options={[{ value: 'division', label: 'My division' }, { value: 'everyone', label: 'Everyone' }]} />
+        </div>
+      )}
       <div className="chips" role="tablist" aria-label="Ranking metric">
         {([['netWorth', 'Net worth'], ['returnPct', 'Return'], ['fame', 'Fame']] as const).map(([v, l]) => (
           <button key={v} role="tab" className="chip" aria-selected={metric === v} onClick={() => setMetric(v)}>{l}</button>
         ))}
       </div>
-      <Board rows={leaderboard()} metric={metric} />
+      <Board rows={showDivision ? d!.rows : leaderboard()} metric={metric} zones={showDivision || (d && mode !== 'online') ? { promote: d!.promote, relegate: d!.relegate } : undefined} />
       <p className="note" style={{ padding: '0 18px' }}>{mode === 'online'
-        ? 'Online round: real citizens, one shared market. Everyone started this round with the same capital; late joiners start fresh when they join — no retroactive returns.'
-        : 'Local demo: rivals are simulated citizens following simple strategies; they never move the market. Play online to compete with real citizens.'}</p>
+        ? 'Online round: real citizens, one shared market. Everyone started this round with the same capital; late joiners start fresh when they join. Tap anyone to see their Citizen ID.'
+        : 'Local demo: your division is you plus simulated rivals following simple strategies; they never move the market. Play online to compete with real citizens.'}</p>
+    </>
+  );
+}
+
+function CitizenProfile({ id }: { id: string }) {
+  const { actions, state } = useGame();
+  const nav = useNav();
+  const [p, setP] = useState<PublicProfile | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    setP(undefined);
+    actions.getProfile(id).then((x) => { if (alive) setP(x); }).catch(() => { if (alive) setP(null); });
+    return () => { alive = false; };
+  }, [id, state.market.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (p === undefined) return <><AppHeader back title="Citizen ID" /><div className="empty">Looking up the citizen register…</div></>;
+  if (p === null) return <><AppHeader back title="Citizen ID" /><div className="empty">No citizen found.</div></>;
+  const trophies = Object.entries(p.trophies).sort((a, b) => b[1] - a[1]);
+  return (
+    <>
+      <AppHeader back title="Citizen ID" />
+      <div className="section" style={{ marginTop: 0 }}>
+        <div className="card citizen-card">
+          <Avatar avatar={p.avatar} size={72} />
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)' }}>{p.name}{p.isPlayer ? ' (you)' : ''}</h2>
+            <div className="note">{p.isDemo ? <span className="pill demo">DEMO RIVAL</span> : p.title ?? 'Citizen'}{p.citizenNo ? ` · No. ${p.citizenNo}` : ''}</div>
+            <div style={{ marginTop: 8 }}><DivisionBadge tier={p.divisionTier} size="sm" /></div>
+          </div>
+        </div>
+        {p.blurb && <p className="note" style={{ margin: '8px 2px 0' }}>{p.blurb}</p>}
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">This round</h2>
+        <dl className="card kv" style={{ margin: 0 }}>
+          <div><dt>Net worth</dt><dd className="num">{formatPenn(p.round.netWorth, { compact: true })}</dd></div>
+          <div><dt>Return</dt><dd className={`num ${p.round.returnPct >= 0 ? 'up' : 'down'}`}>{formatPct(p.round.returnPct)}</dd></div>
+          <div><dt>Rank</dt><dd className="num">{p.round.rank ? `#${p.round.rank} of ${p.round.field}` : '—'}</dd></div>
+          <div><dt>Fame</dt><dd className="num">★ {p.round.fame.toLocaleString()}</dd></div>
+          {!p.isDemo && <div><dt>Trades</dt><dd className="num">{p.round.trades}</dd></div>}
+          {p.bestTrade && <div><dt>Best trade</dt><dd className="num up">{p.bestTrade.ticker} {formatPenn(p.bestTrade.pnl, { sign: true, compact: true })}</dd></div>}
+        </dl>
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Showing off</h2>
+        {p.equipped.length === 0 ? <div className="note">Nothing equipped this round. Modest — or saving up.</div> : (
+          <ul className="list">{p.equipped.map((e) => (
+            <li key={e.itemId + e.slot} className="row" style={{ cursor: 'default' }}><span className="pill">{e.slot || 'item'}</span><span className="grow">{e.name}</span></li>
+          ))}</ul>
+        )}
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Biggest holdings</h2>
+        {p.topHoldings.length === 0 ? <div className="note">No stocks right now.</div> : (
+          <ul className="list">{p.topHoldings.map((h) => (
+            <li key={h.ticker}><button className="row" onClick={() => nav.go(`/app/robinu/stock/${h.ticker}`)}>
+              <strong>{h.ticker}</strong><span className="grow note" style={{ marginLeft: 8 }}>{COMPANY_BY_TICKER[h.ticker]?.name}</span>
+              <span className="num">{formatPct(h.weight, 0, false)} of net worth</span>
+            </button></li>
+          ))}</ul>
+        )}
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Hall of Fame</h2>
+        {p.allTime && <p style={{ margin: '0 0 8px' }}>All-Time: <strong className={`num ${p.allTime.total >= 0 ? 'up' : 'down'}`}>{formatPenn(p.allTime.total, { sign: true, compact: true })}</strong> <span className="note">over {p.allTime.rounds} finished {p.allTime.rounds === 1 ? 'round' : 'rounds'} + this one</span></p>}
+        {trophies.length === 0 ? <div className="note">No trophies yet.</div> : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{trophies.map(([t, n]) => <span key={t} className="pill confirmed">🏆 {t}{n > 1 ? ` ×${n}` : ''}</span>)}</div>
+        )}
+        {!p.isDemo && <p className="note">{p.achievements} achievements · titles: {p.titles.join(', ') || 'Citizen'}</p>}
+      </div>
     </>
   );
 }

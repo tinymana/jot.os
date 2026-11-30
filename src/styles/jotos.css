@@ -494,3 +494,22 @@ button { font: inherit; color: inherit; }
 .pin-key.text { background: none; font-size: 0.95em; }
 .pin-foot { margin: 22px 0 0; font-size: 0.8em; color: rgba(255,255,255,0.65); text-align: center; max-width: 290px; }
 @media (prefers-reduced-motion: reduce) { .pin-dots.shake { animation: none; } .pinpad { animation: none; } }
+
+/* ------------------------------------------------------------ divisions & citizen profiles */
+.board-row { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.board-row.zone-up { box-shadow: inset 3px 0 0 var(--up); }
+.board-row.zone-down { box-shadow: inset 3px 0 0 var(--down); }
+.zone-tag { font-size: 0.7em; margin-right: 6px; }
+.zone-tag.up { color: var(--up); }
+.zone-tag.down { color: var(--down); }
+.div-badge { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--tier); color: var(--tier); border-radius: 999px; padding: 4px 12px; font-family: var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; font-size: 0.78em; background: color-mix(in srgb, var(--tier) 12%, transparent); }
+.div-badge.sm { padding: 2px 9px; font-size: 0.68em; }
+.div-card { border: 1px solid color-mix(in srgb, var(--tier) 40%, transparent); }
+.div-rank { margin-top: 10px; }
+.div-rank .num { font-size: 2em; font-weight: 800; font-family: var(--font-serif); color: var(--tier); }
+.div-ladder { display: flex; gap: 4px; margin-top: 8px; }
+.div-ladder span { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); }
+.div-ladder span.done { background: color-mix(in srgb, var(--tier) 45%, transparent); }
+.div-ladder span.on { background: var(--tier); }
+.citizen-card { display: flex; gap: 14px; align-items: center; }
+.beta-pill { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; color: #1a1306; background: var(--gold-grad); border-radius: 999px; padding: 3px 9px; }

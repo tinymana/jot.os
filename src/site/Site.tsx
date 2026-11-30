@@ -70,7 +70,7 @@ export function Site() {
           <section className="hero">
             <img src="art/jottonia-panorama.webp" alt={GALLERY[0].alt} width={1672} height={941} />
             <div className="hero-copy wrap">
-              <p className="eyebrow">A Tiny Mana Studios game · working title</p>
+              <p className="eyebrow">A Tiny Mana Studios game · Friends Beta</p>
               <h1>Become somebody in the Investor&rsquo;s Republic.</h1>
               <p className="lede">JotOS is the phone of Jottonia — a fictional nation where you read the news, trade satirical stocks, buy absurd luxuries and race your friends up the monthly Rich List. On the 1st of every month everyone starts equal again — and every round counts toward the Top 100 All-Time BallerJottonians.</p>
               <div className="cta">

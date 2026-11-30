@@ -98,7 +98,7 @@ export function Title({ onLocalDemo }: { onLocalDemo: () => void }) {
           )}
         </div>
       )}
-      <div className="studio">A TINY MANA STUDIOS GAME</div>
+      <div className="studio">A TINY MANA STUDIOS GAME · <span className="beta-pill">FRIENDS BETA</span></div>
     </div>
   );
 }

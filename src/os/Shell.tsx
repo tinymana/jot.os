@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { formatCountdown, formatPenn, formatPct, playerNetWorth } from '../engine';
 import { Icon } from '../ui/Icons';
 import { timeAgo } from '../ui/common';
-import { useGame } from './game';
+import { prefs, useGame } from './game';
 import { useNav } from './nav';
 import { APP_BY_ID, APPS, type AppDef } from './registry';
 import { useCustomWallpaper } from './wallpaper';
@@ -69,6 +69,7 @@ function Home({ open }: { open: (app: AppDef) => void }) {
   );
   return (
     <div className="home">
+      <BetaNotice onFeedback={() => open(APP_BY_ID.settings)} />
       <div className="widgets">
         <button className="widget" onClick={() => open(APP_BY_ID.robinu)} aria-label={`Net worth ${formatPenn(nw.total)}, ${formatPct(ret)} this season. Open Robin U.`}>
           <span className="w-label">Net worth</span>
@@ -285,6 +286,23 @@ export function Shell() {
         <button className="home-pill" onClick={() => { setNc(false); setSwitcher(false); nav.home(); }} aria-label="Home"><span /></button>
         <button onClick={() => { setNc(false); setSwitcher((v) => !v); }} aria-label="Open apps" aria-expanded={switcher}><Icon name="recents" size={18} /></button>
       </nav>
+    </div>
+  );
+}
+
+/** One-time Friends Beta welcome on the home screen. */
+function BetaNotice({ onFeedback }: { onFeedback: () => void }) {
+  const [seen, setSeen] = useState(() => prefs.get<boolean>('betaNoticeSeen', false));
+  if (seen) return null;
+  const dismiss = () => { prefs.set('betaNoticeSeen', true); setSeen(true); };
+  return (
+    <div className="widget wide beta-notice" role="note" aria-label="Friends Beta notice">
+      <span className="beta-pill">FRIENDS BETA</span>
+      <p style={{ margin: '8px 0 10px', lineHeight: 1.4 }}>Welcome to the beta! Things may change, break or reset while we tune the game. Spenn is fictional — no real money, ever.</p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn small" onClick={() => { dismiss(); onFeedback(); }}>Send feedback</button>
+        <button className="btn small secondary" onClick={dismiss}>Got it</button>
+      </div>
     </div>
   );
 }

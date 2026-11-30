@@ -135,7 +135,12 @@ try {
     await page.getByRole('button', { name: /^Rich List/ }).click();
     await page.getByText('Baron Bullion (you)').waitFor();
     await page.getByText('DEMO RIVAL').first().waitFor();
+    await page.locator('.div-card .div-badge').getByText('Bronze').waitFor(); // division card
     await shot(page, '11-rich-list');
+    await page.locator('[data-app="richlist"] .board-row').filter({ hasText: 'DEMO RIVAL' }).first().click();
+    await page.getByRole('heading', { name: 'This round' }).waitFor(); // a rival's Citizen ID
+    await page.getByRole('heading', { name: 'Biggest holdings' }).waitFor();
+    await shot(page, '11b-citizen-profile');
   });
   await step('bank statement audits the ledger', async () => {
     await page.getByRole('button', { name: 'Home' }).click();

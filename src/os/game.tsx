@@ -1,13 +1,13 @@
 import { JOT12 } from '../engine/companies';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  addPriceAlert, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, markArticleRead, placeOrder,
+  addPriceAlert, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, localDivision, localProfile, markArticleRead, placeOrder,
   purchaseItem, registerCitizen, resellItem, sanitizeName, serialize, toggleEquip, toggleWatch,
   type AllTimeRow, type Avatar, type GameState, type InventoryItem, type League, type LeaderRow, type SeasonAwards, type Minor, type OrderRequest, type OrderResult,
-  type PlayerSettings, type StoreResult,
+  type PlayerSettings, type StoreResult, type Division, type PublicProfile, CATALOG_BY_ID,
 } from '../engine';
 import { rpc, supabase } from '../online/client';
-import { applyAllTime, applyAwards, applyHistory, applyLeaderboard, applyLeagues, applyMarket, applyMe, emptyMirror, type History, type Me, type MarketSnap } from '../online/mirror';
+import { applyAllTime, applyAwards, applyDivision, applyHistory, applyLeaderboard, applyLeagues, applyMarket, applyMe, emptyMirror, type History, type Me, type MarketSnap } from '../online/mirror';
 
 export type Mode = 'local' | 'online';
 /** Why the mode was switched: open the sign-in form, or jump straight into the offline demo. */
@@ -39,6 +39,10 @@ export interface Actions {
   forceEndSeason?(): void;
   /** Online: load full chart history for a stock the citizen is looking at. */
   track?(ticker: string): void;
+  /** Public Citizen ID of any citizen on the boards. */
+  getProfile(id: string): Promise<PublicProfile | null>;
+  /** Beta feedback: stored on the server with app context. */
+  sendFeedback(kind: string, text: string, context: Record<string, unknown>): Promise<{ ok: boolean; error?: string }>;
 }
 
 export interface OnlineInfo {
@@ -65,6 +69,8 @@ interface GameCtx {
   now: number;
   actions: Actions;
   leaderboard(): LeaderRow[];
+  /** This round's division (null until the citizen has an account). */
+  division(): Division | null;
   online?: OnlineInfo;
   switchMode(mode: Mode, intent?: Intent): void;
   intent?: Intent;
@@ -177,13 +183,32 @@ function LocalProvider({ children, switchMode, intent }: { children: ReactNode; 
     },
     setTickMs(ms) { act((s) => { s.config.tickMs = ms; }); },
     forceEndSeason() { act((s, t) => forceEndSeasonForDemo(s, t)); },
+    async getProfile(id) { return localProfile(ref.current, id); },
+    async sendFeedback(kind, text, context) {
+      // Offline demo players aren't signed in; the server accepts anonymous feedback (rate-limited).
+      try { return await rpc<{ ok: boolean; error?: string }>('jotos_send_feedback', { p_kind: kind, p_text: text, p_context: { ...context, mode: 'local' } }); }
+      catch (e) { return { ok: false, error: (e as Error).message }; }
+    },
   }), [act]);
 
   const value = useMemo<GameCtx>(() => ({
     mode: 'local', state: ref.current, version, now, actions, switchMode, intent,
     leaderboard: () => localLeaderboard(ref.current),
+    division: () => (ref.current.player ? localDivision(ref.current) : null),
   }), [version, now, actions, switchMode, intent]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Server profiles carry item ids; give them catalogue names, and numbers as numbers. */
+function normalizeProfile(p: PublicProfile): PublicProfile {
+  return {
+    ...p,
+    equipped: (p.equipped ?? []).map((e) => ({ ...e, name: CATALOG_BY_ID[e.itemId]?.name ?? e.itemId })),
+    round: { ...p.round, netWorth: Number(p.round.netWorth), fame: Number(p.round.fame), rank: p.round.rank == null ? null : Number(p.round.rank), field: Number(p.round.field), trades: Number(p.round.trades) },
+    bestTrade: p.bestTrade ? { ...p.bestTrade, pnl: Number(p.bestTrade.pnl) } : null,
+    allTime: p.allTime ? { total: Number(p.allTime.total), rounds: Number(p.allTime.rounds), best: Number(p.allTime.best) } : null,
+    titles: p.titles ?? [], trophies: p.trophies ?? {}, topHoldings: p.topHoldings ?? [],
+  };
 }
 
 // ---------------------------------------------------------------- online (Phase 2)
@@ -260,6 +285,8 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
   const refreshBoard = useCallback(async () => {
     const [rows, leagues, awards, allTime] = await Promise.all([rpc<LeaderRow[]>('jotos_leaderboard'), rpc<League[]>('jotos_my_leagues').catch(() => null),
       rpc<SeasonAwards[]>('jotos_awards').catch(() => null), rpc<{ rows: AllTimeRow[]; me: AllTimeRow | null }>('jotos_all_time').catch(() => null)]);
+    const division = await rpc<Division | null>('jotos_division').catch(() => undefined);
+    if (division !== undefined) applyDivision(ref.current, division);
     applyLeaderboard(ref.current, rows);
     if (leagues) applyLeagues(ref.current, leagues);
     if (awards) applyAwards(ref.current, awards);
@@ -418,6 +445,13 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
       setReady(false);
       bump();
     },
+    async getProfile(id) {
+      const p = await rpc<PublicProfile | null>('jotos_profile', { p_id: id });
+      return p ? normalizeProfile(p) : null;
+    },
+    async sendFeedback(kind, text, context) {
+      return rpc<{ ok: boolean; error?: string }>('jotos_send_feedback', { p_kind: kind, p_text: text, p_context: context });
+    },
     track(ticker) {
       if (!viewed.current.includes(ticker)) viewed.current = [ticker, ...viewed.current].slice(0, 20);
       ensureHistory().catch(() => {});
@@ -466,6 +500,7 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
   const value = useMemo<GameCtx>(() => ({
     mode: 'online', state: ref.current, version, now: clock + offset, actions, online, switchMode, intent,
     leaderboard: () => ref.current.remote?.leaderboard ?? [],
+    division: () => ref.current.remote?.division ?? null,
   }), [version, clock, offset, actions, online, switchMode, intent]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          VITE_COMMIT: ${{ github.sha }}
       - name: Publish dist/ to gh-pages
         uses: peaceiris/actions-gh-pages@v4
         with:

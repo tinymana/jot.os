@@ -24,3 +24,11 @@ Backend: Supabase project `tiny-mana-jams`, private schema `jotos`. Never touch 
 
 ## Load
 - Rolled-back load test, 2026-11-30: 50 citizens × 10 orders: 500/500 filled, 3.3 ms per order, 2.5 ms per citizen load, leaderboard 7 ms, All-Time 8 ms. Worker ≈ 0.7–1.5 s per tick with 1,000 companies.
+
+## Beta feedback
+- Players send feedback from Citizen ID → Friends Beta → Send feedback. Read it in Supabase → Table Editor → schema `jotos` → `feedback` (newest first: `select at, kind, body, context from jotos.feedback order by at desc;`). Mark handled rows by setting `status`.
+- Rate limits: 5 per citizen per hour; 60 per hour from the offline demo overall.
+
+## Passcodes
+- Sign-in is email + 6-digit passcode (Supabase password). "Confirm email" must be **off** (Authentication → Sign In / Providers → Email).
+- Reset a forgotten passcode: `update auth.users set encrypted_password = extensions.crypt('<6 digits>', extensions.gen_salt('bf')) where email = '<email>';` then tell the player to change it in Citizen ID.
