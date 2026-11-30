@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type CSSProperties } from 'react';
 import { CATALOG_BY_ID, DEMO_TICK_SPEEDS, ECONOMY_VERSION, formatPenn, sanitizeName, type PlayerSettings } from '../engine';
 import { prefs, useGame } from '../os/game';
 import type { AppProps } from '../os/registry';
+import { HAS_LOCK_ART } from '../os/LockScreen';
 import { DEFAULT_SPLASH, type SplashStyle } from '../os/Splash';
 import { clearCustomWallpaper, setCustomWallpaperFromFile, useCustomWallpaper } from '../os/wallpaper';
 import { Avatar, AVATAR_COLORS, AVATAR_GLYPHS } from '../ui/Avatar';
@@ -108,7 +109,7 @@ export default function Settings(_: AppProps) {
             options={[{ value: 'system', label: 'System' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
           <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>Start screen</div>
           <Segmented label="Boot splash" value={splash} onChange={(v) => { setSplash(v); prefs.set('splash', v); }}
-            options={[{ value: 'lock', label: 'Lock' }, { value: 'neon', label: 'Neon' }, { value: 'orbit', label: 'Orbit' }, { value: 'emerald', label: 'Emerald' }, { value: 'off', label: 'Off' }]} />
+            options={[...(HAS_LOCK_ART ? [{ value: 'lock' as SplashStyle, label: 'Lock' }] : []), { value: 'neon', label: 'Neon' }, { value: 'orbit', label: 'Orbit' }, { value: 'emerald', label: 'Emerald' }, { value: 'off', label: 'Off' }]} />
         </div>
       </div>
 

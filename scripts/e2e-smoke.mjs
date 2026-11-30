@@ -51,19 +51,20 @@ try {
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(`console: ${m.text()}`); });
 
-  await step('lock screen renders and unlocks with a swipe up', async () => {
+  await step('start screen renders (art loads) and opens with a swipe up / Enter', async () => {
     await page.goto(`${BASE}play/`);
-    const lock = page.getByRole('button', { name: /lock screen/ });
-    await lock.waitFor();
+    const start = page.getByRole('button', { name: /lock screen|tap to begin/ });
+    await start.waitFor();
     await assertImagesLoaded(page);
-    await shot(page, '01-lock-screen');
-    const box = await lock.boundingBox();
+    await shot(page, '01-start-screen');
+    const box = await start.boundingBox();
     const x = box.x + box.width / 2;
     await page.mouse.move(x, box.y + box.height * 0.85);
     await page.mouse.down();
     for (let i = 1; i <= 8; i++) await page.mouse.move(x, box.y + box.height * (0.85 - i * 0.06));
     await page.mouse.up();
-    await lock.waitFor({ state: 'detached', timeout: 3000 });
+    if (await start.isVisible().catch(() => false)) await page.keyboard.press('Enter');
+    await start.waitFor({ state: 'detached', timeout: 3000 });
   });
   await step('title screen', async () => {
     await page.getByRole('button', { name: 'Become a Citizen' }).waitFor();
@@ -144,7 +145,7 @@ try {
   });
   await step('progress persists across reload', async () => {
     await page.reload();
-    await page.getByRole('button', { name: /lock screen/ }).waitFor();
+    await page.getByRole('button', { name: /lock screen|tap to begin/ }).waitFor();
     await page.keyboard.press('Enter');
     await page.locator('.phone').getByText('Fame 50').first().waitFor({ timeout: 5000 }).catch(async () => {
       await page.getByRole('button', { name: 'Home' }).click();
@@ -178,7 +179,7 @@ try {
   dp.on('pageerror', (e) => errors.push(`desktop pageerror: ${e.message}`));
   await step('desktop layout with companion panels', async () => {
     await dp.goto(`${BASE}play/`);
-    await dp.getByRole('button', { name: /lock screen/ }).waitFor();
+    await dp.getByRole('button', { name: /lock screen|tap to begin/ }).waitFor();
     await dp.keyboard.press('Enter');
     await dp.getByRole('button', { name: /offline demo/ }).click();
     await dp.getByLabel('Display name').fill('Desk Tycoon');

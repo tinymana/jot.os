@@ -373,3 +373,8 @@ button { font: inherit; color: inherit; }
 @keyframes lock-nudge { 0%, 100% { transform: translateY(0); opacity: 0.85; } 50% { transform: translateY(-6px); opacity: 1; } }
 .wall-custom { background-color: #0b1124; background-size: cover; background-position: center; }
 .wall-custom::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.05) 30%, rgba(0,0,0,0.35)); pointer-events: none; }
+/* Live clock/date over the supplied lock-screen art (its sky is left empty for this). */
+.lock-art-ui { position: absolute; inset: 0; pointer-events: none; text-align: center; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,0.45); }
+.lock-big-time { position: absolute; top: 14%; left: 0; right: 0; font-size: clamp(64px, 24cqw, 96px); font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.lock-date { position: absolute; top: calc(14% + clamp(70px, 26cqw, 104px)); left: 0; right: 0; font-size: 18px; font-weight: 500; opacity: 0.92; }
+.lock-art-hint { position: absolute; top: 89.5%; left: 0; right: 0; font-size: 16px; opacity: 0.9; animation: lock-nudge 2.4s ease-in-out infinite; }

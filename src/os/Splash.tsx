@@ -5,7 +5,9 @@ import neonSrc from '../assets/splash-neon.webp';
 import orbitSrc from '../assets/splash-orbit.webp';
 
 export type SplashStyle = 'lock' | 'neon' | 'orbit' | 'emerald' | 'off';
-export const DEFAULT_SPLASH: SplashStyle = 'lock';
+import { HAS_LOCK_ART } from './LockScreen';
+/** The lock screen becomes the default as soon as its art file is in src/assets; until then, Neon. */
+export const DEFAULT_SPLASH: SplashStyle = HAS_LOCK_ART ? 'lock' : 'neon';
 
 const ART: Record<Exclude<SplashStyle, 'off' | 'lock'>, { src: string; bg: string }> = {
   neon: { src: neonSrc, bg: 'linear-gradient(180deg, #011236 0%, #01205a 60%, #011540 100%)' },

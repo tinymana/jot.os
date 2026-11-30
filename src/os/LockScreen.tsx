@@ -82,6 +82,13 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDy(0); }}
       style={{ transform: `translateY(${translate})`, transition: start.current ? 'none' : 'transform 260ms var(--ease), opacity 260ms', opacity: leaving ? 0 : 1 - Math.min(0.4, -dy / 1200) }}>
       {art ? <img src={art} alt="" className="lock-art" draggable={false} data-splash /> : <FallbackScene />}
+      {art && (
+        <div className="lock-art-ui" aria-hidden="true">
+          <div className="lock-big-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '')}</div>
+          <div className="lock-date">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+          <div className="lock-art-hint">Swipe up to unlock</div>
+        </div>
+      )}
       {!art && (
         <div className="lock-ui" aria-hidden="true">
           <div className="lock-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '')}</div>
