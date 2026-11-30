@@ -37,8 +37,8 @@ export function Onboarding({ onDone, onCancel }: { onDone: () => void; onCancel:
           <div className="note">Read the news, trade on Robin U, buy something ridiculous on Jotazon, climb the Rich List. The week resets Sunday at midnight (Los Angeles time) and everyone starts equal again.</div>
         </div>
         {mode === 'online'
-          ? <p className="note" style={{ textAlign: 'center' }}><span className="online-flag">Online season</span><br />You&rsquo;re in the shared market with real citizens. Penn is fictional and has no real-world value.</p>
-          : <p className="note" style={{ textAlign: 'center' }}>This is a <strong>local, noncompetitive demo</strong>. Penn is fictional and has no real-world value. Rivals on the Rich List are simulated.</p>}
+          ? <p className="note" style={{ textAlign: 'center' }}><span className="online-flag">Online season</span><br />You&rsquo;re in the shared market with real citizens. Spenn is fictional and has no real-world value.</p>
+          : <p className="note" style={{ textAlign: 'center' }}>This is a <strong>local, noncompetitive demo</strong>. Spenn is fictional and has no real-world value. Rivals on the Rich List are simulated.</p>}
         <button className="btn-gold" onClick={onDone}>Enter Jottonia</button>
       </div>
     );

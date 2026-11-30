@@ -8,7 +8,7 @@ export const ECONOMY_VERSION = '0.2.0';
 
 export interface EconomyConfig {
   version: string;
-  /** Starting grant per season, minor units. Proposed P1,000,000. */
+  /** Starting grant per season, minor units. Proposed Ꞩ1,000,000. */
   startingCash: Minor;
   /** Real milliseconds between market ticks. Proposed 60s for production. */
   tickMs: number;

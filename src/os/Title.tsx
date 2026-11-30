@@ -70,7 +70,7 @@ export function Title({ onLocalDemo }: { onLocalDemo: () => void }) {
             style={{ background: 'rgba(8,12,26,0.7)', color: 'var(--ink)', borderColor: 'var(--gold-600)' }} />
           {msg && <div role="status" className="note" style={{ color: msg.ok ? 'var(--gold-300)' : 'var(--down)', textAlign: 'left' }}>{msg.text}</div>}
           <button className="btn-gold" type="submit" disabled={!validEmail || sending}>{sending ? 'Sending…' : msg?.ok ? 'Send again' : 'Email me a sign-in link'}</button>
-          <span className="note" style={{ color: 'var(--ink-2)' }}>No password needed. New citizens get an account automatically. Penn is fictional — no real money, ever.</span>
+          <span className="note" style={{ color: 'var(--ink-2)' }}>No password needed. New citizens get an account automatically. Spenn is fictional — no real money, ever.</span>
           <button type="button" className="btn-ghost" onClick={goGuest} disabled={guestBusy}>{guestBusy ? 'Opening the gates…' : 'Play as guest instead'}</button>
           <button type="button" className="link-btn" onClick={() => { setStep('menu'); setMsg(null); }}>Back</button>
         </form>

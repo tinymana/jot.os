@@ -55,7 +55,7 @@ export function Icon({ name, size = 22, weight = 1.8, ...rest }: { name: string;
   );
 }
 
-/** The laurel-wreathed Penn emblem — original vector mark. */
+/** The laurel-wreathed Spenn emblem (stroked S) — original vector mark. */
 export function PennEmblem({ size = 64 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
@@ -75,9 +75,9 @@ export function PennEmblem({ size = 64 }: { size?: number }) {
           const x = 50 + Math.cos(a) * 36, y = 52 + Math.sin(a) * 36;
           return <ellipse key={`r${i}`} cx={x} cy={y} rx="4" ry="9" transform={`rotate(${340 - i * 19 + 90 + 30} ${x} ${y})`} />;
         })}
-        <path d="M40 30h14a12 12 0 010 24H47v16h-7V30zm7 6v12h7a6 6 0 000-12h-7z" />
-        <rect x="34" y="40" width="30" height="4" rx="1" />
-        <rect x="34" y="47" width="26" height="4" rx="1" />
+        {/* Ꞩ — a serif S crossed by an oblique stroke (the Spenn sign) */}
+        <text x="50" y="69" textAnchor="middle" fontFamily="'Playfair Display', Georgia, 'Times New Roman', serif" fontWeight={700} fontSize={50}>S</text>
+        <rect x="47.5" y="25" width="5" height="50" rx="2" transform="rotate(32 50 50)" />
       </g>
     </svg>
   );

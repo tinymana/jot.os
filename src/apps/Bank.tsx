@@ -79,7 +79,7 @@ export default function Bank(_: AppProps) {
       <div className="section">
         <div className="card note">
           <strong style={{ color: 'var(--ink)' }}>Transfers, savings &amp; loans</strong><br />
-          Coming after abuse controls are approved. Player-to-player transfers (JotPay) are deliberately disabled. Every Penn movement is recorded in a double-entry ledger you can audit here.
+          Coming after abuse controls are approved. Player-to-player transfers (JotPay) are deliberately disabled. Every Spenn movement is recorded in a double-entry ledger you can audit here.
         </div>
       </div>
     </div>

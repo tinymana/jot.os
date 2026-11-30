@@ -121,7 +121,7 @@ function Portfolio() {
         <ul className="list">{results.map((c) => <StockRow key={c.ticker} ticker={c.ticker} />)}</ul>
         {results.length === 0 && <div className="empty">No listings match &ldquo;{q}&rdquo;.</div>}
       </div>
-      <p className="note" style={{ padding: '0 18px' }}>Robin U is a fictional brokerage in a game. Penn has no real-world value; nothing here is investment advice.</p>
+      <p className="note" style={{ padding: '0 18px' }}>Robin U is a fictional brokerage in a game. Spenn has no real-world value; nothing here is investment advice.</p>
     </>
   );
 }

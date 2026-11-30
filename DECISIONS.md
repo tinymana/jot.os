@@ -18,6 +18,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | A-010 | Host the backend in the existing free project `tiny-mana-jams` (2-project free limit reached), isolated in its own private `jotos` schema. | Creative director, 2026-11-30 |
 | A-011 | Standing approval for Supabase migrations and deploys to the JotOS backend. | Creative director, 2026-11-30 |
 | A-012 | Website published on GitHub Pages from the `gh-pages` branch (built by GitHub Actions). | Creative director, 2026-11-30 |
+| A-013 | Currency renamed **Penn → Spenn**, symbol **Ꞩ** (U+A7A8, S with oblique stroke) — supersedes P-014. Place names (Penn Street/Avenue, Tower of Penn) unchanged. Glyph supplied by a Noto Sans/Serif subset because the main fonts lack it. | Creative director, 2026-11-30 |
 
 ## Proposed (in use as reversible defaults — please approve, amend or reject)
 | ID | Decision | Default | Rationale / alternatives |
@@ -35,7 +36,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | P-011 | Universe size | 12 companies & 20 goods for the slice → 50 & 100 at launch | |
 | P-012 | Stack & hosting | TypeScript + React 18 + Vite; custom SVG charts (no chart lib); Supabase (Auth/Postgres/Realtime) + scheduled worker in Phase 2; static site on GitHub Pages or Vercel | **Nothing provisioned.** Needs budget approval. |
 | P-013 | Auth | Email magic link (Supabase Auth, PKCE flow); offline demo stays local & noncompetitive | **Implemented.** Alternatives: OAuth (Apple/Google). Shared auth users with other games in the same project. |
-| P-014 | Currency glyph | Plain **"P"** prefix (e.g. P1,250.00) in UI; the laurel ₱-style emblem is used only as art | Avoids using a real currency symbol (₱ is the Philippine peso). |
+| ~~P-014~~ | Currency glyph (superseded by A-013) | Plain **"P"** prefix (e.g. P1,250.00) in UI; the laurel ₱-style emblem is used only as art | Avoids using a real currency symbol (₱ is the Philippine peso). |
 | P-015 | Demo rivals | 6 simulated citizens with fixed strategies populate the local Rich List; clearly labelled "DEMO RIVAL"; never move the market | Removed in online seasons. |
 | P-016 | Supplied art | Splash (Orbit/Emerald) and Jottonia panorama used as provided; title screen rebuilt in CSS/SVG because the concept image has baked-in UI | Pending rights review — see `ASSET_MANIFEST.md`. |
 | P-017 | Offline catch-up cap | 20,160 ticks (~14 days); beyond that the market sleeps | |

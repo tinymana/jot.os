@@ -23,7 +23,7 @@ export const ROADMAP: { phase: string; title: string; status: Status; items: str
 ];
 
 export const FAQ: { q: string; a: string }[] = [
-  { q: 'Is this real money?', a: 'No. Penn is entirely fictional. There is no cash-out, no real-money purchase of currency and no wagering. Nothing in JotOS is investment advice.' },
+  { q: 'Is this real money?', a: 'No. Spenn (Ꞩ) is entirely fictional. There is no cash-out, no real-money purchase of currency and no wagering. Nothing in JotOS is investment advice.' },
   { q: 'Can I play right now?', a: 'Yes. Tap Become a Citizen and sign in with your email to join the online season with real citizens. There is also an offline demo with simulated rivals that keeps everything on your device.' },
   { q: 'When does the week reset?', a: 'Proposed: Sunday 00:00 America/Los_Angeles. The game shows the exact countdown in your local time.' },
   { q: 'Do I have to stay online to earn?', a: 'No. Markets and news keep moving while you are away; a two-minute check-in is a perfectly good way to play.' },

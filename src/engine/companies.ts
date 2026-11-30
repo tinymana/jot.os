@@ -103,7 +103,7 @@ export const COMPANIES: CompanyDef[] = [
     profile: 'Jottonia\'s oldest private bank, custodian of the National Gold Reserve\'s spare keys. Conservative, dividend-rich, mildly smug.',
     ceo: 'Aurelia Vance', founded: 1889, sharesOutstanding: 500_000_000,
     refPrice: penn(212.0), volPerDay: 0.014, beta: 0.9, driftPerDay: 0.0003, dividendPerDay: 0.0009,
-    liquidityDepth: penn(70_000_000), color: '#d4af37', products: ['the Platinum Penn Account', 'gold-backed bonds', 'its private wealth desk'],
+    liquidityDepth: penn(70_000_000), color: '#d4af37', products: ['the Platinum Spenn Account', 'gold-backed bonds', 'its private wealth desk'],
   },
   {
     id: 'co_trin', ticker: 'TRIN', name: 'Third Republic Insurance', sector: 'finance',
@@ -124,10 +124,10 @@ export const COMPANIES: CompanyDef[] = [
   {
     id: 'co_luxl', ticker: 'LUXL', name: 'Lux & Lather', sector: 'consumer',
     tagline: 'Smell like money.',
-    profile: 'Luxury cosmetics and fragrance house. Its "Eau de Penn" perfume reportedly smells like a freshly minted banknote.',
+    profile: 'Luxury cosmetics and fragrance house. Its "Eau de Spenn" perfume reportedly smells like a freshly minted banknote.',
     ceo: 'Celeste Lather', founded: 1967, sharesOutstanding: 120_000_000,
     refPrice: penn(156.8), volPerDay: 0.024, beta: 1.05, driftPerDay: 0.0005, dividendPerDay: 0.0002,
-    liquidityDepth: penn(20_000_000), color: '#b77fd6', products: ['Eau de Penn', 'Gold Flake Face Cream', 'the Yacht Club fragrance line'],
+    liquidityDepth: penn(20_000_000), color: '#b77fd6', products: ['Eau de Spenn', 'Gold Flake Face Cream', 'the Yacht Club fragrance line'],
   },
   {
     id: 'co_pnca', ticker: 'PNCA', name: 'Panacea Labs', sector: 'healthcare',
@@ -205,10 +205,10 @@ export const COMPANIES: CompanyDef[] = [
   {
     id: 'co_bubl', ticker: 'BUBL', name: 'Bubblesip Beverages', sector: 'consumer',
     tagline: 'The fizz that built a Republic.',
-    profile: 'Makes Goldfizz soda, Penn Punch and a sparkling water so premium it comes with a certificate of authenticity.',
+    profile: 'Makes Goldfizz soda, Spenn Punch and a sparkling water so premium it comes with a certificate of authenticity.',
     ceo: 'Fanny Fizzwater', founded: 1911, sharesOutstanding: 420_000_000,
     refPrice: penn(33.7), volPerDay: 0.013, beta: 0.65, driftPerDay: 0.0002, dividendPerDay: 0.0011,
-    liquidityDepth: penn(32_000_000), color: '#2fbf71', products: ['Goldfizz soda', 'Penn Punch', 'certified premium water'],
+    liquidityDepth: penn(32_000_000), color: '#2fbf71', products: ['Goldfizz soda', 'Spenn Punch', 'certified premium water'],
   },
   {
     id: 'co_grin', ticker: 'GRIN', name: 'Smilecraft Dental', sector: 'healthcare',

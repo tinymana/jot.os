@@ -34,7 +34,7 @@ function Masthead() {
       <h1 tabIndex={-1} data-autofocus style={{ fontFamily: 'var(--font-display)', fontSize: '1.9em', margin: 0, letterSpacing: '0.04em' }}>The Jottonia Times</h1>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 4, color: 'var(--app-muted)' }}>
         <span>{new Date(now).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</span>
-        <span>Price: 2 Penn</span>
+        <span>Price: 2 Spenn</span>
       </div>
     </div>
   );

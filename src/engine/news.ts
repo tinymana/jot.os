@@ -27,7 +27,7 @@ const COMPANY_TPL: Partial<Record<MarketEvent['kind'], Tpl[]>> = {
   ],
   product_launch: [
     { h: '{name} unveils {product} to rapturous applause', d: 'Early reviews call it "the most {name} thing ever made".', b: ['{name} launched {product} at a glitzy event at the Jottonia Convention Palace.', 'Pre-orders reportedly exceeded internal targets within hours.'] },
-    { h: 'Queues form around the block for {product}', d: '{ticker} launch draws crowds across Jottonia City.', b: ['Citizens camped overnight outside stores ahead of the release of {product} from {name}.', 'One shopper described the experience as "worth every Penn and several of my knees."'] },
+    { h: 'Queues form around the block for {product}', d: '{ticker} launch draws crowds across Jottonia City.', b: ['Citizens camped overnight outside stores ahead of the release of {product} from {name}.', 'One shopper described the experience as "worth every Spenn and several of my knees."'] },
   ],
   product_flop: [
     { h: '{product} flops; {name} "reviewing options"', d: 'Reviewers unimpressed by the company\'s latest release.', b: ['{name} ({ticker}) is facing an awkward week after {product} received widespread criticism.', 'A company spokesperson insisted the product was "misunderstood by people who used it."'] },

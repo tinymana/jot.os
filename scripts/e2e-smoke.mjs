@@ -42,7 +42,8 @@ const assertImagesLoaded = async (page) => {
 };
 const shot = async (page, name) => { await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/${name}.png` }); };
 
-const browser = await chromium.launch();
+const proxy = process.env.https_proxy || process.env.HTTPS_PROXY;
+const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } } : {});
 try {
   // ---------------- phone
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
@@ -71,7 +72,7 @@ try {
     await shot(page, '02-title');
     await page.getByRole('button', { name: /offline demo/ }).click();
   });
-  await step('onboarding issues a citizen with P1,000,000', async () => {
+  await step('onboarding issues a citizen with Ꞩ1,000,000', async () => {
     await page.getByLabel('Display name').fill('Baron Bullion');
     await page.getByRole('button', { name: 'Issue my Citizen ID' }).click();
     await page.getByRole('heading', { name: 'Welcome, Citizen.' }).waitFor();
@@ -79,7 +80,7 @@ try {
     await page.getByRole('button', { name: 'Enter Jottonia' }).click();
   });
   await step('home screen with widgets', async () => {
-    await page.getByRole('button', { name: /Net worth P1,000,000\.00/ }).waitFor();
+    await page.getByRole('button', { name: /Net worth Ꞩ1,000,000\.00/ }).waitFor();
     await shot(page, '04-home');
   });
   let ticker;
@@ -110,7 +111,7 @@ try {
     await page.getByRole('button', { name: 'Home' }).click();
     await page.getByRole('button', { name: /^Jotazon/ }).click();
     await page.getByRole('button', { name: /^24-Karat Gold Chain,/ }).click();
-    await page.getByRole('button', { name: /Buy for P12,500/ }).click();
+    await page.getByRole('button', { name: /Buy for Ꞩ12,500/ }).click();
     await page.getByText(/Delivered! \+50 fame/).waitFor();
     await shot(page, '10-gold-chain');
     await page.keyboard.press('Escape');
@@ -119,7 +120,7 @@ try {
     await page.getByRole('button', { name: 'Home' }).click();
     const widget = page.getByRole('button', { name: /^Net worth/ });
     const label = await widget.getAttribute('aria-label');
-    if (/P1,000,000\.00/.test(label)) throw new Error(`net worth did not change: ${label}`);
+    if (/Ꞩ1,000,000\.00/.test(label)) throw new Error(`net worth did not change: ${label}`);
     await page.locator('.phone').getByText('Fame 50').first().waitFor();
     await page.getByRole('button', { name: /^Rich List/ }).click();
     await page.getByText('Baron Bullion (you)').waitFor();

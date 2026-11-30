@@ -8,7 +8,7 @@ You are working on **JotOS**, a Tiny Mana Studios game. The creative director ap
 ## Hard rules
 - **Never silently change an approved rule.** Propose changes in `DECISIONS.md`; ask before locking consequential economic rules.
 - No real money, wagering, cash-out, pay-to-win, or assets with real-world value.
-- Money is **integer minor units** (`Minor`, 1 P = 100). Never floats for money. All money moves through `postTx` (balanced double-entry).
+- Money is **integer minor units** (`Minor`, 1 Ꞩ = 100). Never floats for money. All money moves through `postTx` (balanced double-entry).
 - `src/engine` stays **pure**: no React/DOM, no `Date.now()`, no `Math.random()` (a test enforces this). Time and seed are parameters; randomness uses `rng.ts` streams.
 - Server-authoritative thinking even locally: validate everything, never trust client prices/timestamps, use idempotency keys and `expectedTick`.
 - Tunable numbers live in `src/engine/config.ts` and are mirrored in `ECONOMY.md`. Bump `ECONOMY_VERSION` when behaviour changes.

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] — 2026-11-30
+### Changed
+- **Currency renamed Penn → Spenn, symbol Ꞩ** (S with an oblique stroke). Every price, the Bank, notifications and server messages now read e.g. Ꞩ1,000,000. The laurel emblem and favicon are a stroked S. Money-related puns updated (Spenn-Sign Cufflinks, Eau de Spenn, Spenn Punch, Platinum Spenn Account); place names (Penn Street, Penn Avenue, Tower of Penn) kept.
+- The Ꞩ glyph is loaded from a tiny Noto Sans/Serif subset so it renders on every device.
+- Amounts are stored as integers, so no balances or saves changed.
+
 ## [0.3.3] — 2026-11-30
 ### Changed
 - "Friend leagues" are now **VIP Lists** everywhere players see them: the Rich List **VIP** tab, **VIP pass** codes, "Send VIP pass", "Get on a VIP List → Get in", and "New VIP" notifications. (Internal/database names unchanged.)

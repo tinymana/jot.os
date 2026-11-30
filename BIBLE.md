@@ -3,7 +3,7 @@
 > Canonical product & game design document. **Status: v0.1 (Phase 0 draft, awaiting creative-director approval).**
 > Changes to anything marked **APPROVED** require an entry in `DECISIONS.md`. Numbers here are *proposed* unless marked otherwise; the live values are in `src/engine/config.ts` and `ECONOMY.md`.
 
-Studio: Tiny Mana Studios · Working titles: **Jottonia** (the republic), **JotOS** (its phone OS), **Penn / P** (currency), **Robin U** (trading app). Motto: *In Gold We Trust*. All names, branding and historical references are **provisional pending rights review** and contact with the original creator. The remembered Sunday reset is a design requirement, not a verified historical fact.
+Studio: Tiny Mana Studios · Working titles: **Jottonia** (the republic), **JotOS** (its phone OS), **Spenn / Ꞩ** (currency), **Robin U** (trading app). Motto: *In Gold We Trust*. All names, branding and historical references are **provisional pending rights review** and contact with the original creator. The remembered Sunday reset is a design requirement, not a verified historical fact.
 
 ---
 
@@ -33,7 +33,7 @@ A player can open JotOS on a phone, immediately understand the fictional world, 
 - **Institutions (fictional):** Jottonia Exchange (the "Jot-12"), Central Bank of Jottonia, Jottonian Securities Commission, the Treasury, the National Mint, Ministry of Statistics, the Penn Street trading district.
 
 ## 4. Core loop (vertical slice — implemented locally)
-1. Become a citizen → display name + emblem → Citizen ID → **P1,000,000** starting grant *(proposed)*.
+1. Become a citizen → display name + emblem → Citizen ID → **Ꞩ1,000,000** starting grant *(proposed)*.
 2. Read the **Jottonia Times** (confirmed news, rumors, daily brief).
 3. Research and trade on **Robin U** (market orders, long-only, cash-backed).
 4. Collect dividends; watch prices move while away.

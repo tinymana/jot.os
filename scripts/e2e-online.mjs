@@ -108,7 +108,7 @@ try {
     const p = b.page;
     await p.getByRole('button', { name: /^Jotazon/ }).click();
     await p.getByRole('button', { name: /^24-Karat Gold Chain,/ }).click();
-    const buy = p.getByRole('button', { name: /Buy for P12,500/ });
+    const buy = p.getByRole('button', { name: /Buy for Ꞩ12,500/ });
     if (await buy.isVisible().catch(() => false)) {
       await buy.click();
       await p.getByText(/Delivered!/).waitFor({ timeout: 20000 });

@@ -16,9 +16,9 @@ describe('money', () => {
     expect(() => mulQty(100, 1.5)).toThrow();
   });
   it('formats Penn', () => {
-    expect(formatPenn(123456)).toBe('P1,234.56');
-    expect(formatPenn(-5000)).toBe('-P50.00');
-    expect(formatPenn(penn(1_250_000), { compact: true })).toBe('P1.25M');
-    expect(formatPenn(100, { sign: true })).toBe('+P1.00');
+    expect(formatPenn(123456)).toBe('Ꞩ1,234.56');
+    expect(formatPenn(-5000)).toBe('-Ꞩ50.00');
+    expect(formatPenn(penn(1_250_000), { compact: true })).toBe('Ꞩ1.25M');
+    expect(formatPenn(100, { sign: true })).toBe('+Ꞩ1.00');
   });
 });

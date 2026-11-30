@@ -12,12 +12,14 @@ Every asset, its origin and rights status. **Nothing here is cleared for commerc
 | `src/assets/splash-emerald.webp` | Boot splash "Emerald" | Supplied by creative director, 2026-11-30 | Pending rights review |
 | `public/art/jottonia-panorama.webp` | Jottonia key art (website hero) — includes fictional ticker strip and "Jottonia™" lettering | Supplied by creative director, 2026-11-30 (1672×941) | Pending rights review; ™ mark is decorative, not a registered mark |
 | `public/art/concept-title.webp`, `docs/reference/title-concept.webp` | Title-screen concept (reference / gallery only) | Supplied by creative director, 2026-11-30 | Pending rights review; not used as UI (baked-in buttons) |
-| `public/favicon.svg` | Penn "P" favicon | Original (this repo) | Original placeholder |
-| `src/ui/Icons.tsx` | Line icons, laurel Penn emblem | Original vector code (this repo) | Original placeholder |
+| `public/favicon.svg` | Spenn "Ꞩ" favicon | Original (this repo) | Original placeholder |
+| `src/ui/Icons.tsx` | Line icons, laurel Spenn emblem (stroked S) | Original vector code (this repo) | Original placeholder |
 | `src/os/Title.tsx` (Skyline) | CSS/SVG skyline & harbour | Original | Original placeholder |
 | `src/ui/ItemArt.tsx` | Product tiles (category glyph on rarity tile) | Original | Placeholder — replace with approved item art |
 | `src/ui/Avatar.tsx` | Emblem avatars | Original | Placeholder |
 | CSS wallpapers (`wall-*`) | Gold Coast, Navy Vault, Mint, Midnight, Bullion | Original CSS gradients | Original |
-| Fonts | Cinzel, Playfair Display, Inter | Google Fonts (SIL Open Font License) | OK to use; loaded from fonts.googleapis.com (consider self-hosting for privacy) |
+| Fonts | Cinzel, Playfair Display, Inter; Noto Sans/Serif subset for the Ꞩ glyph only | Google Fonts (SIL Open Font License) | OK to use; loaded from fonts.googleapis.com (consider self-hosting for privacy) |
 | Company names, tickers, CEOs, products | 12 satirical companies | Original writing | Check for accidental overlap with real tickers before launch |
 | Catalog items | 20 goods | Original writing | Original |
+
+> Note: supplied art (Neon/Orbit/Emerald splashes, panorama, title concept) still shows the old laurel "P" mark painted in; replace when convenient.

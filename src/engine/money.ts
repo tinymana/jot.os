@@ -1,10 +1,14 @@
 /**
- * Money in JotOS is always an integer count of MINOR units ("centipenn").
- * 1 Penn (P) = 100 minor units. Never store money as a floating-point Penn value.
+ * Money in JotOS is always an integer count of MINOR units ("centispenn").
+ * 1 Spenn (Ꞩ) = 100 minor units. Never store money as a floating-point Spenn value.
+ * (Internal helpers keep their historical "penn" names; only the player-facing name/symbol changed.)
  */
 export type Minor = number;
 
 export const MINOR_PER_PENN = 100;
+
+/** The Republic's currency as players see it. Ꞩ = U+A7A8 (Latin capital S with oblique stroke) — not a real-world currency sign. */
+export const CURRENCY = { name: 'Spenn', symbol: 'Ꞩ' } as const;
 
 export function assertMinor(value: number, label = 'amount'): Minor {
   if (!Number.isSafeInteger(value)) {
@@ -13,7 +17,7 @@ export function assertMinor(value: number, label = 'amount'): Minor {
   return value;
 }
 
-/** Convert a whole/decimal Penn constant to minor units. Only for authored constants. */
+/** Convert a whole/decimal Spenn constant to minor units. Only for authored constants. */
 export function penn(amount: number): Minor {
   return assertMinor(Math.round(amount * MINOR_PER_PENN), 'penn()');
 }
@@ -34,7 +38,7 @@ export function mulQty(priceMinor: Minor, qty: number): Minor {
 const grouped = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const groupedWhole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
-/** Format minor units as "P1,234.56". `compact` → "P1.23M". */
+/** Format minor units as "Ꞩ1,234.56". `compact` → "Ꞩ1.23M". */
 export function formatPenn(minor: Minor, opts: { compact?: boolean; sign?: boolean; whole?: boolean } = {}): string {
   const negative = minor < 0;
   const abs = Math.abs(minor) / MINOR_PER_PENN;
@@ -48,7 +52,7 @@ export function formatPenn(minor: Minor, opts: { compact?: boolean; sign?: boole
     body = opts.whole ? groupedWhole.format(abs) : grouped.format(abs);
   }
   const prefix = negative ? '-' : opts.sign && minor > 0 ? '+' : '';
-  return `${prefix}P${body}`;
+  return `${prefix}${CURRENCY.symbol}${body}`;
 }
 
 export function formatPct(fraction: number, digits = 2, sign = true): string {

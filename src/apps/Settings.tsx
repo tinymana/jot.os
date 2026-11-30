@@ -129,12 +129,12 @@ export default function Settings(_: AppProps) {
       <div className="section">
         <h2 className="section-title">Rules &amp; help</h2>
         {[
-          ['How seasons work', 'Each competition week ends Sunday 00:00 America/Los_Angeles (shown on your home screen in your local time). At the cutoff, everything is valued at the last market prices, results are archived and trophies awarded. Then every citizen starts again with the same P1,000,000. Achievements, titles and history are permanent; money, stocks and possessions are not.'],
+          ['How seasons work', 'Each competition week ends Sunday 00:00 America/Los_Angeles (shown on your home screen in your local time). At the cutoff, everything is valued at the last market prices, results are archived and trophies awarded. Then every citizen starts again with the same Ꞩ1,000,000. Achievements, titles and history are permanent; money, stocks and possessions are not.'],
           ['How prices move', 'Prices change every market tick from a mix of market mood, sector trends, company news, random noise and (bounded) trading pressure. News and price moves come from the same timeline. Earnings dates are published; outcomes are not. No strategy is guaranteed to win.'],
-          ['How trades execute', 'Market orders fill instantly against a simulated dealer: buys at the ask, sells at the bid, plus size-based slippage and a 0.1% fee (min P1). Big orders move the price against you, so you cannot pump a stock for profit. Trading pauses briefly after extreme moves.'],
+          ['How trades execute', 'Market orders fill instantly against a simulated dealer: buys at the ask, sells at the bid, plus size-based slippage and a 0.1% fee (min Ꞩ1). Big orders move the price against you, so you cannot pump a stock for profit. Trading pauses briefly after extreme moves.'],
           ['How net worth is valued', 'Net worth = cash + shares × current mid price + possessions at resale value − debts. Fame is a separate score and is never money.'],
           ['How fame works', 'Fame comes from possessions you own this season. Duplicates grant half the previous copy. Selling an item removes the fame it granted.'],
-          ['Privacy', 'In this local demo, everything stays in this browser. Nothing is sent to a server. Penn is fictional with no real-world value; there is no cash-out and nothing to buy with real money.'],
+          ['Privacy', 'In this local demo, everything stays in this browser. Nothing is sent to a server. Spenn is fictional with no real-world value; there is no cash-out and nothing to buy with real money.'],
         ].map(([q, a]) => (
           <details key={q} className="card" style={{ marginBottom: 8 }}>
             <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{q}</summary>

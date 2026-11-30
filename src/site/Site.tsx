@@ -16,9 +16,9 @@ const STATUS_LABEL: Record<Status, string> = { live: 'Playable now', building: '
 
 const GALLERY = [
   { src: 'art/jottonia-panorama.webp', alt: 'Jottonia key art: marble columns frame a sunset harbour with a capitol dome, skyline, superyacht and airship; a lion statue in sunglasses rests on gold bars.', caption: 'Jottonia key art' },
-  { src: neonSrc, alt: 'JotOS start screen: glowing laurel Penn app icon, JotOS wordmark, Invest, Bank, Lifestyle and Jottonia icons, and a Press Enter to Begin button.', caption: 'Start screen · Neon' },
+  { src: neonSrc, alt: 'JotOS start screen: glowing laurel P app icon (original currency mark), JotOS wordmark, Invest, Bank, Lifestyle and Jottonia icons, and a Press Enter to Begin button.', caption: 'Start screen · Neon' },
   { src: orbitSrc, alt: 'JotOS splash: gold JotOS wordmark above a glowing sunrise over the night side of a planet.', caption: 'Boot splash · Orbit' },
-  { src: emeraldSrc, alt: 'JotOS splash: gold JotOS wordmark and laurel Penn emblem on deep emerald.', caption: 'Boot splash · Emerald' },
+  { src: emeraldSrc, alt: 'JotOS splash: gold JotOS wordmark and laurel P emblem (original currency mark) on deep emerald.', caption: 'Boot splash · Emerald' },
   { src: 'art/concept-title.webp', alt: 'Title screen concept: Jottonia harbour at sunset with gold JotOS title and Become a Citizen button.', caption: 'Title screen concept' },
 ];
 
@@ -77,7 +77,7 @@ export function Site() {
                 <a className="btn-gold" href="play/">Play the demo</a>
                 <a className="btn-ghost" href="#notes">Read the dev notes</a>
               </div>
-              <p className="fine">Online season now open · sign in with email · Penn is fictional and has no real-world value.</p>
+              <p className="fine">Online season now open · sign in or play as a guest · Spenn is fictional and has no real-world value.</p>
             </div>
           </section>
 
@@ -99,7 +99,7 @@ export function Site() {
           <section className="wrap loop">
             <h2>The loop</h2>
             <ol>
-              {['Receive your P1,000,000 citizen grant', 'Read the Jottonia Times', 'Make an investment on Robin U', 'Buy something ridiculous on Jotazon', 'Watch your net worth and fame move', 'Climb the Rich List before Sunday'].map((s, i) => (
+              {['Receive your Ꞩ1,000,000 citizen grant', 'Read the Jottonia Times', 'Make an investment on Robin U', 'Buy something ridiculous on Jotazon', 'Watch your net worth and fame move', 'Climb the Rich List before Sunday'].map((s, i) => (
                 <li key={s}><span className="n">{i + 1}</span>{s}</li>
               ))}
             </ol>
