@@ -4,7 +4,7 @@
 
 > Current build: **Phase 2** — online season with real citizens (email sign-in, server-run market) plus an offline demo. Spenn is fictional and has no real-world value.
 >
-> Play: https://tinymana.github.io/jot.os/play/
+> Play: https://spenn.now/play/ (also https://tinymana.github.io/jot.os/play/, which redirects)
 
 ## Run it
 ```bash

@@ -22,6 +22,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | A-014 | Custom SMTP email sender configured in Supabase (lifts the built-in ~2 emails/hour limit; Supabase's default custom-SMTP limit is 30/hour, adjustable under Auth → Rate Limits). | Creative director, 2026-11-30 |
 | A-015 | **Monthly rounds** replace weekly seasons (supersedes the weekly part of A-003 and the Sunday reset of A-008): each round ends at 00:00 on the 1st, America/Los_Angeles (12 rounds/year). Everything economic resets; trophies/titles/achievements persist. **Top 100 All-Time BallerJottonians** ranks the sum of Ꞩ gained/lost (final net worth − starting grant) across all rounds plus the live round. Automated Times notices 7 d / 3 d / 24 h / 1 h before each wipe, plus a 24 h notification. The round running on 2026-11-30 was extended to 2027-01-01 08:00 UTC and becomes the December 2026 round. | Creative director, 2026-11-30 |
 | A-016 | **Fame resets each round** with the possessions that grant it (supersedes P-007's open question). Trophies, titles, achievements and Hall of Fame records persist. Matches the original game as remembered by the creative director. | Creative director, 2026-11-30 |
+| A-017 | Custom domain **spenn.now** for the website and game (GitHub Pages via `public/CNAME`; DNS A records → GitHub Pages, `www` CNAME → tinymana.github.io). | Creative director, 2026-11-30 |
 
 ## Proposed (in use as reversible defaults — please approve, amend or reject)
 | ID | Decision | Default | Rationale / alternatives |
