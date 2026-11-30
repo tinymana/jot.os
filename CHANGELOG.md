@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1] — 2026-11-30
+### Changed
+- Supplied harbour art is now the **lock screen** (default start screen, live clock + date) and the **title-screen background**.
+- Device-local time shown top-left on every screen before the home screen, like a real phone.
+
 ## [0.3.0] — 2026-11-30 — Phase 3 (part 1)
 ### Added
 - **Friend leagues** (online): create a league, share a 6-character invite code or link, private standings, leave/ownership hand-off, empty leagues auto-removed.

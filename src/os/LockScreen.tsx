@@ -91,7 +91,6 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
       )}
       {!art && (
         <div className="lock-ui" aria-hidden="true">
-          <div className="lock-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '')}</div>
           <div className="lock-badge"><Icon name="lock" size={30} /></div>
           <div className="lock-hint">Swipe up to unlock</div>
           <div className="lock-bar" />
