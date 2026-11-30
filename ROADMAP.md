@@ -37,6 +37,9 @@ Each phase ends with a milestone report and an approval gate.
 - [x] Price alerts and 24 h season reminder
 - [x] Server rate limits on orders and purchases
 - [x] Sunday reset as an event: recap screen, weekly honours + Times story, daily market brief
+- [x] Monthly rounds (12/year), Top 100 All-Time BallerJottonians, automated wipe notices in the Times
+- [ ] **Market expansion:** 11 real-market sectors with industries; 1,000 → 2,000 listed companies (tiered simulation within free-tier limits); fundamentals (revenue, EPS, P/E, debt, dividends); Robin U screener & sector indices
+- [ ] **Player-founded companies & IPOs:** incorporate for a fee, issue shares, set dividend policy; companies can fail; reset each round
 - [ ] 50 companies, 100 goods; balance across thousands of seasons
 - [ ] Optional web push with explicit opt-in
 - [ ] Limit orders (if approved); depreciation/condition (if approved)
@@ -44,4 +47,9 @@ Each phase ends with a milestone report and an approval gate.
 - [ ] Approval before any public deployment
 
 ## Phase 4 — The wider Republic
+Classic-Jottonia sandbox systems (from the creative director's research brief, 2026-11-30 — mechanics only, nothing copied):
+- High-ticket assets & player auctions: Jotbnb (property), Jot Motors, Marina (yachts), Jotheby's (escrowed auctions)
+- Player press releases & rumours that move sentiment (labelled, rate-limited, moderated), Jotter/Jotstagram feeds
+- Banking: system loans; player-to-player lending with interest caps and anti-abuse guardrails (no "loan-shark" exploits)
+- City Hall: parties, elections each round, player-set capital-gains/corporate tax within bounds, fines/court for manipulation or sabotage
 Jotheby's (auctions, escrow), Jot Motors, Jotbnb/Marina, Jotter/Jotstagram/Messages (after moderation), optional Las Jegas (age/jurisdiction review). 3D world & character creator are a separate project.
