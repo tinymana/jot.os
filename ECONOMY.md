@@ -1,6 +1,6 @@
 # JotOS — Economy & Simulation Rules
 
-> Economy version **0.2.0** (Phase 3 balance pass; approved defaults in DECISIONS A-008 unchanged). Every number below is a **configurable proposal** (see `src/engine/config.ts`), not an approved rule. Changing a value after approval requires a `DECISIONS.md` entry and a version bump.
+> Economy version **0.3.0** (Phase 3 balance pass; approved defaults in DECISIONS A-008 unchanged). Every number below is a **configurable proposal** (see `src/engine/config.ts`), not an approved rule. Changing a value after approval requires a `DECISIONS.md` entry and a version bump.
 
 ## 1. Money
 - Unit: **Spenn (Ꞩ)**. Stored as **integer minor units** (1 Ꞩ = 100 minor, "centipenn"). `Number.isSafeInteger` is asserted on every ledger amount. No floating-point money anywhere.
@@ -59,6 +59,23 @@ T = ticks per market day (1,440). `pull` = 1%/day keeps a persistent market play
 | Daily market brief | each market day | none (summary) |
 
 Every price-moving event generates its article at the same tick. Rumors are labelled **RUMOR · UNVERIFIED**; resolutions link back.
+
+## 5b. Listed universe (economy 0.3.0 — DECISIONS P-027)
+- `UNIVERSE` = 24 hand-made companies + generated companies, 2,000 total, generated deterministically from the company's index (`src/engine/universe.ts`). A market lists the first `universeSize` (online 1,000; offline demo 36). Growing it IPOs the new companies at their reference price — more than 6 at once become one "listing wave" story.
+- **Sectors (11):** Information Technology, Health Care, Financials, Consumer Discretionary, Consumer Staples, Communication Services, Industrials, Energy, Materials, Utilities, Real Estate — each with its own factor shock, volatility, beta, dividend, P/E, margin and leverage ranges.
+- **Tiers:**
+
+| Tier | Share of listings | Price | Market cap | LP depth | Vol × | News rate × | Earnings |
+|---|---|---|---|---|---|---|---|
+| Mega | ~3% | Ꞩ120–900 | Ꞩ150–900bn | Ꞩ55–90m | 0.8 | 1.0 | weekly |
+| Large | ~12% | Ꞩ40–420 | Ꞩ20–150bn | Ꞩ20–50m | 0.9 | 0.6 | weekly |
+| Mid | ~30% | Ꞩ15–160 | Ꞩ3–20bn | Ꞩ6–20m | 1.1 | 0.3 | 4-weekly |
+| Small | ~35% | Ꞩ4–60 | Ꞩ0.4–3bn | Ꞩ2–6m | 1.3 | 0.15 | 4-weekly |
+| Micro | ~20% | Ꞩ1.5–15 | Ꞩ50–400m | Ꞩ0.6–1.6m | 1.6 | 0.08 | 4-weekly |
+
+- **Fundamentals:** EPS = price ÷ sector P/E at listing (loss-makers negative); revenue = |EPS × shares ÷ margin|. At each report, reported EPS = expected × e^(2.5 × surprise impact), so P/E drifts between reports. Display only — never money.
+- **News volume** at 1,000 companies ≈ 170 stories per market day; minor small-company stories go to the Times "Wire". Daily brief: Jot-12 = the first 12 hand-made companies, plus breadth across all listings.
+- **Server load:** ≈1.7 ms per tick for 1,000 companies; the world row keeps 16 raw prices + the open candle per company; catch-up writes at most 40,000 price rows per run.
 
 ## 6. Dividends
 Payers distribute once per market day: `perShare = round(price × dividendPerDay)`. On the same tick the fundamental drops by `ln(1 − perShare/price)` (ex-dividend), so dividends are cash flow, **not free money**. Paid from `sys:issuers`.

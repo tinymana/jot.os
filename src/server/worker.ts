@@ -4,16 +4,18 @@
  * which pg_cron triggers every minute. Uses exactly the same engine as the local demo.
  */
 import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
-import { COMPANIES, COMPANY_BY_TICKER } from '../engine/companies';
-import { applyOrderPressure, createMarket, ensureCompanies, getQuote, nextEarningsTick, spreadBpsFor, stepMarket } from '../engine/market';
+import { COMPANY_BY_TICKER } from '../engine/companies';
+import { applyOrderPressure, createMarket, listedDefs, ensureCompanies, getQuote, nextEarningsTick, spreadBpsFor, stepMarket } from '../engine/market';
 import { articleFor } from '../engine/news';
 import { seasonFor } from '../engine/season';
 import type { Candle, MarketState, NewsArticle, SeasonInfo } from '../engine/types';
 
 /** History kept inside the world row (the rest lives in market_ticks / candles tables). */
-export const KEEP_RAW = 20;
-export const KEEP_CANDLES = 100; // > 1 market day of 15-tick candles, needed by the daily brief
+export const KEEP_RAW = 16; // circuit-breaker window (15 ticks) + current
+export const KEEP_CANDLES = 2; // the open candle (daily brief uses prevDayOpen, not candle history)
 export const MAX_TICKS_PER_RUN = 240;
+/** Bound on per-tick price rows written per run, so catch-up stays small with ~1,000+ companies. */
+export const MAX_TICK_ROWS_PER_RUN = 40_000;
 
 export interface WorkerLoad {
   initialized: boolean;
@@ -58,13 +60,14 @@ export interface StepPayload extends MarketPayload {
 export function trimMarket(m: MarketState): MarketState {
   const companies: MarketState['companies'] = {};
   for (const [t, c] of Object.entries(m.companies)) {
-    companies[t] = { ...c, raw: c.raw.slice(-KEEP_RAW), rawT: c.rawT.slice(-KEEP_RAW), candles: c.candles.slice(-KEEP_CANDLES) };
+    // rawT is not stored: ticks are evenly spaced and rebuilt from lastTickAt on load.
+    companies[t] = { ...c, raw: c.raw.slice(-KEEP_RAW), rawT: [], candles: c.candles.slice(-KEEP_CANDLES) };
   }
   return { ...m, companies };
 }
 
 export function quotesFor(market: MarketState): QuoteRow[] {
-  return COMPANIES.map((c) => {
+  return listedDefs(market).map((c) => {
     const q = getQuote(market, c.ticker);
     const cm = market.companies[c.ticker];
     return {
@@ -75,7 +78,7 @@ export function quotesFor(market: MarketState): QuoteRow[] {
 }
 
 export function earningsFor(seed: number, config: EconomyConfig, market: MarketState): Record<string, number> {
-  return Object.fromEntries(COMPANIES.map((c) => [c.ticker, nextEarningsTick(seed, config, c.ticker, market.tick)]));
+  return Object.fromEntries(listedDefs(market).map((c) => [c.ticker, nextEarningsTick(seed, config, c.ticker, market.tick)]));
 }
 
 const candleRow = (ticker: string, c: Candle): CandleRow => [ticker, c.tick, c.t, c.o, c.h, c.l, c.c];
@@ -85,7 +88,7 @@ export function buildInit(seed: number, nowMs: number, config: EconomyConfig = D
   // Same warm-up as createGame (2.5 market days), without pulling the whole game into the worker bundle.
   const warmup = Math.floor(config.ticksPerDay * 2.5);
   const start = nowMs - warmup * config.tickMs;
-  const m = createMarket(start);
+  const m = createMarket(start, config.universeSize);
   const news: NewsArticle[] = [];
   for (let i = 1; i <= warmup; i++) {
     const out = stepMarket(m, seed, config, start + i * config.tickMs);
@@ -96,7 +99,7 @@ export function buildInit(seed: number, nowMs: number, config: EconomyConfig = D
   }
   const ticks: TickRow[] = [];
   const candles: CandleRow[] = [];
-  for (const c of COMPANIES) {
+  for (const c of listedDefs(m)) {
     const cm = m.companies[c.ticker];
     cm.raw.forEach((p, i) => ticks.push([c.ticker, m.tick - (cm.raw.length - 1 - i), cm.rawT[i], p]));
     for (const cd of cm.candles) candles.push(candleRow(c.ticker, cd));
@@ -118,10 +121,13 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
   const market = load.market;
   const season = load.season;
   const fromTick = Number(load.tick);
+  for (const cm of Object.values(market.companies)) {
+    if (!cm.rawT || cm.rawT.length !== cm.raw.length) cm.rawT = cm.raw.map((_, i) => market.lastTickAt - (cm.raw.length - 1 - i) * config.tickMs);
+  }
 
   // New companies in the universe IPO into the live market (no invented history).
   const ipoNews: NewsArticle[] = [];
-  for (const e of ensureCompanies(market)) {
+  for (const e of ensureCompanies(market, config.universeSize)) {
     const a = articleFor(e, seed, market, config);
     if (a) ipoNews.push(a);
   }
@@ -136,7 +142,8 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
     market.lastTickAt += (due - config.maxCatchUpTicks) * config.tickMs; // the market "sleeps" beyond the cap
     due = config.maxCatchUpTicks;
   }
-  const n = Math.max(0, Math.min(due, MAX_TICKS_PER_RUN));
+  const perRun = Math.max(1, Math.min(MAX_TICKS_PER_RUN, Math.floor(MAX_TICK_ROWS_PER_RUN / Math.max(1, listedDefs(market).length))));
+  const n = Math.max(0, Math.min(due, perRun));
   const ticks: TickRow[] = [];
   const touched = new Map<string, CandleRow>();
   const news: NewsArticle[] = [...ipoNews];
@@ -153,7 +160,7 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
       if (a) news.push(a);
     }
     for (const d of out.dividends) dividends.push({ tick: out.tick, ...d });
-    for (const c of COMPANIES) {
+    for (const c of listedDefs(market)) {
       const cm = market.companies[c.ticker];
       ticks.push([c.ticker, out.tick, at, cm.price]);
       const last = cm.candles[cm.candles.length - 1];

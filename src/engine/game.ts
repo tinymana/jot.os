@@ -32,7 +32,7 @@ export function createGame(seed: number, now: number, opts: CreateOptions = {}):
   const start = now - warmup * config.tickMs;
   const state: GameState = {
     schema: 1, seed, createdAt: now, config,
-    market: createMarket(start),
+    market: createMarket(start, config.universeSize),
     news: [],
     season: seasonFor(now, config),
     player: null,
@@ -55,7 +55,7 @@ export function advance(state: GameState, now: number): AdvanceReport {
   const cfg = state.config;
   const report: AdvanceReport = { ticks: 0, skippedTicks: 0, rollovers: 0, newArticles: 0 };
   // New listings since this world was created (e.g. a save from before an update) IPO now.
-  for (const e of ensureCompanies(state.market)) {
+  for (const e of ensureCompanies(state.market, state.config.universeSize ?? DEFAULT_CONFIG.universeSize)) {
     const art = articleFor(e, state.seed, state.market, state.config);
     if (art) state.news.unshift(art);
   }

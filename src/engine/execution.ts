@@ -115,7 +115,7 @@ export function placeMarketOrder(state: GameState, req: OrderRequest, now: numbe
   const fail = (error: OrderError): OrderResult => ({ ok: false, error });
   const player = state.player;
   if (!player) return fail('no_citizen');
-  if (!COMPANY_BY_TICKER[req.ticker]) return fail('unknown_ticker');
+  if (!COMPANY_BY_TICKER[req.ticker] || !state.market.companies[req.ticker]) return fail('unknown_ticker');
   if (req.expectedTick !== state.market.tick) return fail('stale_quote');
 
   const pv = previewOrder(state, req)!;

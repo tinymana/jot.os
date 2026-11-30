@@ -52,6 +52,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | P-023 | New listings | New companies IPO at reference price into the running market with a news story; history starts at IPO | Consistent with "never fabricate history" |
 | P-024 | League limits | 3–30 char names, 6-char invite codes, ≤50 members per league, ≤10 leagues per citizen; ranked by this week's net worth | Leagues share the global market |
 | P-025 | Rate limits | 30 fills / 20 store actions per citizen per minute | Anti-spam; tune with load testing |
+| P-027 | Market expansion (economy 0.3.0) | **11 sectors** modelled on real exchange classification, ~50 industries; deterministic generated universe of 2,000 (24 hand-made first); **online lists 1,000**, offline demo 36; five size tiers (mega→micro) set price, liquidity depth, volatility, news rate and earnings cadence (weekly for mega/large, every 4 weeks otherwise); fundamentals (EPS, P/E, revenue, margin, debt/equity) with EPS updated by each earnings report; loss-makers pay no dividend | Thin small caps are riskier (wider spread, more slippage, faster moves). 2,000 online later after load data. |
 | P-026 | Price alerts | One-shot, ≤10 per citizen, evaluated each tick on mid price | Persist across seasons until triggered or removed |
 
 ## Creative-director requests (2026-11-30)

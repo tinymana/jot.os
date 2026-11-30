@@ -46,6 +46,98 @@ export interface Me {
   alerts?: PriceAlert[];
 }
 
+/** Compact feed from jotos_market: q[ticker] = [price, dayOpen, dayHigh, dayLow, haltedUntilTick, dayVolume, eps, prevDayOpen]. */
+export interface MarketSnap {
+  ready: boolean;
+  unchanged?: boolean;
+  serverNow: number;
+  tick: number;
+  lastTickAt: number;
+  regime?: Regime;
+  config?: Partial<EconomyConfig>;
+  earnings?: Record<string, number>;
+  season?: SeasonInfo;
+  q?: Record<string, [number, number, number, number, number, number, number | null, number | null]>;
+  ticks?: Snapshot['ticks'];
+  candles?: Snapshot['candles'];
+  news?: NewsArticle[];
+}
+
+export interface History { ticks: Snapshot['ticks']; candles: Snapshot['candles'] }
+
+type TrackedCM = CompanyMarket & { _lastTick?: number };
+
+function mergeTicks(cm: TrackedCM, ticks: { t: number[]; at: number[]; p: number[] } | undefined) {
+  if (!ticks) return;
+  const lastTick = cm._lastTick ?? -1;
+  ticks.t.forEach((tk, i) => {
+    if (tk > lastTick) { cm.raw.push(Number(ticks.p[i])); cm.rawT.push(Number(ticks.at[i])); cm._lastTick = tk; }
+  });
+  if (cm.raw.length > RAW_KEEP) { cm.raw.splice(0, cm.raw.length - RAW_KEEP); cm.rawT.splice(0, cm.rawT.length - RAW_KEEP); }
+}
+
+function mergeCandles(cm: CompanyMarket, rows: [number, number, number, number, number, number][] | undefined) {
+  if (!rows?.length) return;
+  for (const [tick, at, o, h, l, cl] of rows) {
+    const cd: Candle = { tick, t: at, o, h, l, c: cl };
+    const i = cm.candles.findIndex((x) => x.tick === tick);
+    if (i >= 0) cm.candles[i] = cd;
+    else cm.candles.push(cd);
+  }
+  cm.candles.sort((a, b) => a.tick - b.tick);
+  if (cm.candles.length > CANDLE_KEEP) cm.candles.splice(0, cm.candles.length - CANDLE_KEEP);
+}
+
+/** Merge the compact market feed. Companies without server history get the observed price each tick (for sparklines). */
+export function applyMarket(s: GameState, snap: MarketSnap): void {
+  if (!snap.ready) return;
+  s.remote = { ...(s.remote ?? emptyMirror().remote!), serverOffsetMs: snap.serverNow - Date.now() };
+  if (snap.unchanged) return;
+  if (snap.config) s.config = { ...DEFAULT_CONFIG, ...snap.config };
+  if (snap.season) s.season = snap.season;
+  s.market.tick = Number(snap.tick);
+  s.market.lastTickAt = Number(snap.lastTickAt);
+  if (snap.regime) s.market.regime = snap.regime;
+  if (snap.earnings) s.remote.earnings = snap.earnings;
+  for (const [t, row] of Object.entries(snap.q ?? {})) {
+    const [price, dayOpen, dayHigh, dayLow, halted, dayVolume, eps, prevDayOpen] = row;
+    let cm = s.market.companies[t] as TrackedCM | undefined;
+    if (!cm) {
+      cm = { ticker: t, fundamental: 0, transient: 0, pendingImpact: 0, price, dayOpen, dayHigh, dayLow, haltedUntilTick: halted, dayVolume, raw: [], rawT: [], candles: [] };
+      s.market.companies[t] = cm;
+    }
+    Object.assign(cm, { price: Number(price), dayOpen: Number(dayOpen), dayHigh: Number(dayHigh), dayLow: Number(dayLow), haltedUntilTick: Number(halted), dayVolume: Number(dayVolume) });
+    if (eps != null) cm.eps = Number(eps);
+    if (prevDayOpen != null) cm.prevDayOpen = Number(prevDayOpen);
+    const ticks = snap.ticks?.[t];
+    if (ticks) mergeTicks(cm, ticks);
+    else if ((cm._lastTick ?? -1) < s.market.tick) {
+      cm.raw.push(cm.price); cm.rawT.push(s.market.lastTickAt); cm._lastTick = s.market.tick;
+      if (cm.raw.length > 60) { cm.raw.splice(0, cm.raw.length - 60); cm.rawT.splice(0, cm.rawT.length - 60); }
+    }
+    mergeCandles(cm, snap.candles?.[t]);
+  }
+  if (snap.news?.length) {
+    const known = new Set(s.news.map((n) => n.id));
+    const fresh = snap.news.filter((n) => !known.has(n.id));
+    s.news = [...fresh, ...s.news].sort((a, b) => b.tick - a.tick || (a.id < b.id ? 1 : -1)).slice(0, 250);
+  }
+}
+
+/** Replace a ticker's chart history with the server's full window. */
+export function applyHistory(s: GameState, h: History): void {
+  for (const [t, ticks] of Object.entries(h.ticks ?? {})) {
+    const cm = s.market.companies[t] as TrackedCM | undefined;
+    if (!cm) continue;
+    cm.raw = []; cm.rawT = []; cm._lastTick = -1;
+    mergeTicks(cm, ticks);
+  }
+  for (const [t, rows] of Object.entries(h.candles ?? {})) {
+    const cm = s.market.companies[t];
+    if (cm) { cm.candles = []; mergeCandles(cm, rows); }
+  }
+}
+
 const RAW_KEEP = 240;
 const CANDLE_KEEP = 800;
 

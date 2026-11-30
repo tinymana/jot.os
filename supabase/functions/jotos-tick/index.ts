@@ -35,15 +35,16 @@ function formatPct(fraction, digits = 2, sign = true) {
 }
 
 // src/engine/config.ts
-var ECONOMY_VERSION = "0.2.0";
+var ECONOMY_VERSION = "0.3.0";
 var DEFAULT_CONFIG = {
   version: ECONOMY_VERSION,
   startingCash: penn(1e6),
   tickMs: 6e4,
   ticksPerDay: 1440,
   candleTicks: 15,
-  maxCandles: 1e3,
+  maxCandles: 700,
   rawHistory: 240,
+  universeSize: 36,
   feeBps: 10,
   minFee: penn(1),
   slippageBpsPerDepth: 500,
@@ -70,18 +71,754 @@ var DEFAULT_CONFIG = {
   seasonResetHour: 0
 };
 
-// src/engine/companies.ts
-var SECTORS = {
-  technology: { label: "Technology", idx: 0 },
-  energy: { label: "Energy", idx: 1 },
-  automotive: { label: "Automotive", idx: 2 },
-  entertainment: { label: "Entertainment", idx: 3 },
-  finance: { label: "Finance", idx: 4 },
-  consumer: { label: "Consumer Goods", idx: 5 },
-  healthcare: { label: "Healthcare", idx: 6 },
-  industrial: { label: "Industrial", idx: 7 }
+// src/engine/rng.ts
+function hash32(...values) {
+  let h = 2166136261 ^ values.length;
+  for (const raw of values) {
+    let v = Math.floor(raw) | 0;
+    v = Math.imul(v ^ v >>> 16, 2246822507);
+    v = Math.imul(v ^ v >>> 13, 3266489909);
+    v ^= v >>> 16;
+    h = Math.imul(h ^ v, 16777619);
+    h ^= h >>> 15;
+  }
+  h = Math.imul(h ^ h >>> 16, 2146121005);
+  h = Math.imul(h ^ h >>> 15, 2221713035);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+function uniform(seed, ...keys) {
+  return hash32(seed, ...keys) / 4294967296;
+}
+function normal(seed, ...keys) {
+  const u1 = Math.max(uniform(seed, ...keys, 1), 1e-12);
+  const u2 = uniform(seed, ...keys, 2);
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+function between(seed, lo, hi, ...keys) {
+  return lo + (hi - lo) * uniform(seed, ...keys);
+}
+function pickIndex(seed, length, ...keys) {
+  return Math.min(length - 1, Math.floor(uniform(seed, ...keys) * length));
+}
+function strKey(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+var STREAM = {
+  regime: 1,
+  marketShock: 2,
+  sectorShock: 3,
+  idio: 4,
+  event: 5,
+  eventKind: 6,
+  eventSize: 7,
+  rumorTruth: 8,
+  newsTemplate: 9,
+  earningsSchedule: 10,
+  rivals: 11,
+  macro: 12,
+  fundamentalDrift: 13
 };
-var COMPANIES = [
+
+// src/engine/universe.ts
+var SECTORS = {
+  technology: { label: "Information Technology", short: "Tech", idx: 0, vol: [0.022, 0.045], beta: [1.1, 1.6], divChance: 0.25, divYield: [2e-4, 5e-4], pe: [22, 60], margin: [0.1, 0.32], debt: [0, 0.6], lossChance: 0.35, color: "#5b8cff" },
+  energy: { label: "Energy", short: "Energy", idx: 1, vol: [0.02, 0.04], beta: [0.8, 1.3], divChance: 0.65, divYield: [6e-4, 12e-4], pe: [7, 16], margin: [0.05, 0.18], debt: [0.3, 1.2], lossChance: 0.2, color: "#f2994a" },
+  communication: { label: "Communication Services", short: "Comms", idx: 3, vol: [0.02, 0.042], beta: [0.9, 1.4], divChance: 0.35, divYield: [3e-4, 8e-4], pe: [14, 40], margin: [0.08, 0.25], debt: [0.2, 1.4], lossChance: 0.3, color: "#c86bfa" },
+  finance: { label: "Financials", short: "Finance", idx: 4, vol: [0.014, 0.03], beta: [1, 1.4], divChance: 0.75, divYield: [5e-4, 1e-3], pe: [8, 15], margin: [0.15, 0.35], debt: [0.8, 3], lossChance: 0.1, color: "#e2b84b" },
+  consumer: { label: "Consumer Discretionary", short: "Discretionary", idx: 5, vol: [0.018, 0.04], beta: [1, 1.5], divChance: 0.35, divYield: [3e-4, 8e-4], pe: [14, 35], margin: [0.04, 0.16], debt: [0.3, 1.5], lossChance: 0.25, color: "#ff6f91" },
+  healthcare: { label: "Health Care", short: "Health", idx: 6, vol: [0.016, 0.05], beta: [0.6, 1.1], divChance: 0.4, divYield: [3e-4, 8e-4], pe: [15, 40], margin: [0.08, 0.28], debt: [0.1, 0.9], lossChance: 0.5, color: "#4fd1c5" },
+  industrial: { label: "Industrials", short: "Industrials", idx: 7, vol: [0.014, 0.03], beta: [0.9, 1.3], divChance: 0.6, divYield: [4e-4, 9e-4], pe: [13, 26], margin: [0.06, 0.16], debt: [0.3, 1.2], lossChance: 0.15, color: "#8fa3bf" },
+  staples: { label: "Consumer Staples", short: "Staples", idx: 8, vol: [0.01, 0.022], beta: [0.5, 0.8], divChance: 0.8, divYield: [6e-4, 11e-4], pe: [16, 28], margin: [0.05, 0.15], debt: [0.3, 1.1], lossChance: 0.05, color: "#9be564" },
+  materials: { label: "Materials", short: "Materials", idx: 9, vol: [0.018, 0.038], beta: [0.8, 1.3], divChance: 0.55, divYield: [4e-4, 1e-3], pe: [9, 20], margin: [0.06, 0.2], debt: [0.2, 1], lossChance: 0.2, color: "#c9a227" },
+  utilities: { label: "Utilities", short: "Utilities", idx: 10, vol: [8e-3, 0.016], beta: [0.3, 0.6], divChance: 0.95, divYield: [8e-4, 14e-4], pe: [13, 20], margin: [0.08, 0.16], debt: [1, 2.2], lossChance: 0.02, color: "#56ccf2" },
+  realestate: { label: "Real Estate", short: "Real Estate", idx: 11, vol: [0.012, 0.026], beta: [0.7, 1.1], divChance: 0.9, divYield: [8e-4, 15e-4], pe: [18, 40], margin: [0.15, 0.4], debt: [0.8, 2], lossChance: 0.08, color: "#d4a373" }
+};
+var SECTOR_ORDER = ["technology", "healthcare", "finance", "consumer", "communication", "industrial", "staples", "energy", "materials", "utilities", "realestate"];
+var IND = (sector, name, cores, suffixes, products, blurbs) => ({ sector, name, cores, suffixes, products, blurbs });
+var INDUSTRIES = [
+  // Information Technology
+  IND(
+    "technology",
+    "Software",
+    ["Code", "Byte", "Logic", "Stack", "Pixel", "Quill", "Script", "Loop", "Vector", "Kernel"],
+    ["Software", "Labs", "Systems", "Technologies"],
+    ["an enterprise suite", "a subscription app", "the autocorrect engine", "a spreadsheet for yachts", "a productivity tool", "cloud payroll"],
+    ["Sells software that every office in the Republic pays for and nobody can explain.", "Its flagship app has more settings than users."]
+  ),
+  IND(
+    "technology",
+    "Semiconductors",
+    ["Silicon", "Wafer", "Gate", "Volt", "Chip", "Photon", "Lattice", "Diode"],
+    ["Semiconductor", "Microsystems", "Devices", "Foundry"],
+    ["a 2-nanometre chip", "a gold-plated processor", "memory modules", "an AI accelerator", "a new fab", "quantum-ish wafers"],
+    ["Etches chips so small that the press release needs a microscope.", "Supplies the processors inside half the Republic's gadgets."]
+  ),
+  IND(
+    "technology",
+    "Hardware & Devices",
+    ["Gadget", "Orbit", "Gizmo", "Prism", "Glimmer", "Halo", "Beacon", "Ember"],
+    ["Devices", "Electronics", "Hardware", "Industries"],
+    ["a foldable phone", "smart sunglasses", "a gold smartwatch", "wireless earbuds", "a holographic tablet", "a talking doorbell"],
+    ["Makes gadgets in eleven shades of gold.", "Its phones are famous for their battery life and infamous for their price."]
+  ),
+  IND(
+    "technology",
+    "IT Services",
+    ["Consult", "Network", "Matrix", "Bridge", "Relay", "Nexus", "Sync", "Signal"],
+    ["Consulting", "Services", "Solutions", "Partners"],
+    ["a government IT contract", "a digital transformation", "help-desk outsourcing", "a data migration", "a turnaround programme"],
+    ["Will fix your computer for a retainer the size of a small island.", "Runs the Republic's back offices, mostly with spreadsheets."]
+  ),
+  IND(
+    "technology",
+    "Cybersecurity",
+    ["Shield", "Vault", "Bastion", "Cipher", "Lock", "Sentinel", "Aegis", "Rampart"],
+    ["Security", "Cyber", "Defense Systems", "Labs"],
+    ["a firewall", "a password vault", "a threat-intel feed", "a zero-trust suite", "an encrypted yacht network"],
+    ["Protects the Republic's secrets, including where the good brunch spots are.", "Claims to have never been hacked. Twice."]
+  ),
+  // Health Care
+  IND(
+    "healthcare",
+    "Pharmaceuticals",
+    ["Cura", "Remedy", "Vita", "Tonic", "Elixir", "Salve", "Panacea", "Balm"],
+    ["Pharma", "Therapeutics", "Laboratories", "Medicines"],
+    ["a blockbuster pill", "a hangover cure", "a generic", "a late-stage trial", "a sunscreen tablet", "a new vaccine"],
+    ["Makes pills for problems you didn't know you had.", "Its cough syrup is a national treasure."]
+  ),
+  IND(
+    "healthcare",
+    "Biotechnology",
+    ["Gene", "Helix", "Cell", "Bio", "Protea", "Myco", "Neuro", "Enzyme"],
+    ["Bio", "Biosciences", "Genomics", "Therapeutics"],
+    ["a gene therapy", "a phase II trial", "a longevity serum", "a lab-grown truffle", "an antibody"],
+    ["Burns cash on science and hopes for a breakthrough before the money runs out.", "One positive trial away from glory \u2014 or one negative trial away from silence."]
+  ),
+  IND(
+    "healthcare",
+    "Medical Devices",
+    ["Pulse", "Scope", "Stent", "Sonic", "Optic", "Cardio", "Ortho", "Lumen"],
+    ["Medical", "Instruments", "Devices", "Surgical"],
+    ["a robotic surgeon", "a heart monitor", "a gold-plated hip", "designer hearing aids", "a scanner"],
+    ['Builds machines that go "beep" with great authority.', "Its surgical robot has a better bedside manner than most doctors."]
+  ),
+  IND(
+    "healthcare",
+    "Health Care Providers",
+    ["Care", "Haven", "Wellness", "Clinic", "Harbor", "Mercy", "Kindred", "Sana"],
+    ["Health", "Care Group", "Clinics", "Hospitals"],
+    ["a private hospital", "spa clinics", "a wellness retreat", "concierge medicine", "a dental chain"],
+    ["Runs clinics where the waiting room has a champagne bar.", "Treats the Republic's elite, and bills them accordingly."]
+  ),
+  // Financials
+  IND(
+    "finance",
+    "Banks",
+    ["Sterling", "Crown", "Ducat", "Florin", "Ledger", "Mint", "Treasury", "Coffer"],
+    ["Bank", "Bancorp", "Savings", "Financial"],
+    ["a gold credit card", "a mortgage book", "private banking", "a savings bond", "a branch network"],
+    ["Lends money to people who prove they don't need it.", "Its vault is a tourist attraction; its fees are not."]
+  ),
+  IND(
+    "finance",
+    "Insurance",
+    ["Assure", "Safeguard", "Harbour", "Anchor", "Shelter", "Keystone", "Bulwark", "Mainstay"],
+    ["Insurance", "Assurance", "Mutual", "Re"],
+    ["yacht insurance", "monocle cover", "a reinsurance treaty", "a life policy", "storm cover"],
+    ["Insures anything, including your feelings, for a premium.", "Has paid out on three lost tiaras this year alone."]
+  ),
+  IND(
+    "finance",
+    "Asset Management",
+    ["Capital", "Summit", "Fortune", "Legacy", "Meridian", "Apex", "Pinnacle", "Bounty"],
+    ["Capital", "Asset Management", "Partners", "Investments"],
+    ["a hedge fund", "a gold ETF", "a private-equity deal", "a pension mandate", "a family office"],
+    ["Manages other people's money with remarkable confidence.", "Its funds beat the market about as often as they don't."]
+  ),
+  IND(
+    "finance",
+    "Exchanges & Brokers",
+    ["Bourse", "Ticker", "Bid", "Floor", "Quote", "Trade", "Clearing", "Bell"],
+    ["Exchange", "Brokerage", "Markets", "Securities"],
+    ["a trading platform", "a clearing house", "a new index", "market data", "a commission cut"],
+    ["Takes a small cut of everything everyone trades.", "Rings the opening bell louder than anyone."]
+  ),
+  IND(
+    "finance",
+    "Fintech",
+    ["Pay", "Coin", "Wallet", "Swipe", "Tap", "Spenn", "Ledgr", "Flow"],
+    ["Pay", "Finance", "Technologies", "Fintech"],
+    ["a payments app", "buy-now-pay-later", "a robo-advisor", "a digital wallet", "a gold-backed token (strictly fictional)"],
+    ["Disrupting banking by doing banking, but in an app.", "Its app sends confetti when you pay a parking fine."]
+  ),
+  // Consumer Discretionary
+  IND(
+    "consumer",
+    "Automobiles",
+    ["Motor", "Torque", "Piston", "Cruise", "Velo", "Drive", "Coupe", "Chrome"],
+    ["Motors", "Automotive", "Motor Works", "Cars"],
+    ["a hypercar", "an electric limousine", "a convertible", "a self-driving sedan", "a gold-trimmed SUV"],
+    ["Builds cars that are mostly bonnet.", "Every model ships with a heated cup holder for your monocle."]
+  ),
+  IND(
+    "consumer",
+    "Luxury Goods",
+    ["Gilt", "Velvet", "Opal", "Satin", "Jewel", "Regal", "Bijou", "Aurum"],
+    ["Maison", "Luxury", "Couture", "& Fils"],
+    ["a diamond handbag", "a limited watch", "a cashmere collection", "gold sneakers", "a perfume"],
+    ["Sells things whose price is the point.", "Its waiting list has a waiting list."]
+  ),
+  IND(
+    "consumer",
+    "Hotels & Resorts",
+    ["Palace", "Lagoon", "Riviera", "Oasis", "Villa", "Grand", "Azure", "Cove"],
+    ["Resorts", "Hotels", "Hospitality", "Leisure"],
+    ["a seven-star resort", "a floating hotel", "a casino-free spa", "a ski chalet", "a private island"],
+    ["Runs hotels where the towels are folded into swans, then into larger swans.", "Its rooftop pool can be seen from the airship."]
+  ),
+  IND(
+    "consumer",
+    "Retail",
+    ["Market", "Emporium", "Bazaar", "Arcade", "Outlet", "Boutique", "Galleria", "Depot"],
+    ["Stores", "Retail", "Brands", "& Co."],
+    ["a flagship store", "a holiday sale", "an online shop", "a loyalty card", "a department store"],
+    ["Sells everything, sometimes on purpose.", "Its holiday sales cause small traffic jams across the capital."]
+  ),
+  IND(
+    "consumer",
+    "Restaurants",
+    ["Bistro", "Grill", "Truffle", "Saffron", "Brasserie", "Feast", "Caviar", "Pantry"],
+    ["Restaurants", "Dining", "Kitchens", "Group"],
+    ["a tasting menu", "gold-leaf burgers", "a franchise", "a delivery app", "a celebrity chef"],
+    ["Serves very small portions on very large plates.", "Its signature dish is a lobster in a smaller lobster."]
+  ),
+  IND(
+    "consumer",
+    "Leisure & Yachting",
+    ["Marina", "Regatta", "Helm", "Keel", "Spinnaker", "Tide", "Mariner", "Bow"],
+    ["Yachts", "Marine", "Leisure", "Boatworks"],
+    ["a superyacht", "a jet ski", "a marina berth", "a submarine", "a regatta sponsorship"],
+    ["Builds boats bigger than most apartment blocks.", "Its order book is a who's who of the Republic's rich."]
+  ),
+  // Consumer Staples
+  IND(
+    "staples",
+    "Food & Beverage",
+    ["Crumb", "Harvest", "Orchard", "Butter", "Honey", "Grain", "Pantry", "Oat"],
+    ["Foods", "Brands", "Co.", "Kitchens"],
+    ["a biscuit", "a breakfast cereal", "snack bars", "frozen dumplings", "a jam"],
+    ["Makes the snacks in every Jottonian cupboard.", "Its biscuits are dunked twelve million times a day."]
+  ),
+  IND(
+    "staples",
+    "Beverages",
+    ["Fizz", "Brew", "Spring", "Bubble", "Citrus", "Tonic", "Cascade", "Nectar"],
+    ["Beverages", "Drinks", "Bottling", "Brewing"],
+    ["a sparkling water", "a cola", "a kombucha", "an energy drink", "a premium coffee"],
+    ["Bottles fizz for a thirsty Republic.", "Its gold-label water is just water, but in gold."]
+  ),
+  IND(
+    "staples",
+    "Household & Personal Care",
+    ["Lather", "Bloom", "Petal", "Gleam", "Fresh", "Silk", "Pure", "Breeze"],
+    ["Home", "Care", "Products", "Labs"],
+    ["a shampoo", "a dish soap", "a moisturiser", "a toothpaste", "a scented candle"],
+    ["Keeps the Republic clean, shiny and faintly scented.", "Its toothpaste promises a smile worth a fortune."]
+  ),
+  IND(
+    "staples",
+    "Grocery",
+    ["Basket", "Grocer", "Larder", "Farm", "Market", "Fresh", "Cart", "Field"],
+    ["Grocers", "Markets", "Supermarkets", "Foodstores"],
+    ["a supermarket chain", "a delivery service", "own-label goods", "a loyalty scheme", "organic produce"],
+    ["Sells bread and milk at prices that make headlines.", "Every Jottonian has argued in its car park."]
+  ),
+  // Communication Services
+  IND(
+    "communication",
+    "Media & Entertainment",
+    ["Glitter", "Studio", "Reel", "Marquee", "Spotlight", "Encore", "Premiere", "Scene"],
+    ["Pictures", "Studios", "Media", "Entertainment"],
+    ["a blockbuster", "a streaming series", "a reality show", "a film franchise", "a talk show"],
+    ["Makes movies about rich people for rich people.", "Its award shows run longer than its films."]
+  ),
+  IND(
+    "communication",
+    "Telecom",
+    ["Wave", "Signal", "Tower", "Ring", "Link", "Fibre", "Echo", "Dial"],
+    ["Telecom", "Communications", "Networks", "Wireless"],
+    ["a 6G network", "a fibre rollout", "a satellite constellation", "a phone plan", "an undersea cable"],
+    ["Owns the masts that keep JotNet at five bars.", "Its customer service hold music has a fan club."]
+  ),
+  IND(
+    "communication",
+    "Interactive & Social",
+    ["Chirp", "Buzz", "Follow", "Feed", "Snap", "Story", "Like", "Echo"],
+    ["Social", "Interactive", "Online", "Digital"],
+    ["a social app", "an ad platform", "a creator fund", "a dating app", "a short-video feed"],
+    ["Turns your attention into revenue, very efficiently.", "Its app is open on every phone in the Republic right now."]
+  ),
+  IND(
+    "communication",
+    "Games",
+    ["Quest", "Arcade", "Joystick", "Pixel", "Level", "Dungeon", "Combo", "Spawn"],
+    ["Games", "Interactive", "Studios", "Entertainment"],
+    ["a role-playing game", "a mobile hit", "an esports league", "a console exclusive", "a sequel"],
+    ["Makes games the Republic plays instead of working.", "Its last release crashed the national grid at launch."]
+  ),
+  IND(
+    "communication",
+    "Publishing",
+    ["Press", "Gazette", "Herald", "Ink", "Courier", "Page", "Quill", "Chronicle"],
+    ["Publishing", "Media", "Press", "News"],
+    ["a newspaper", "a magazine", "a podcast network", "a paywall", "a bestseller"],
+    ["Prints news, gossip and the occasional fact.", "Its society pages decide who is anybody."]
+  ),
+  // Industrials
+  IND(
+    "industrial",
+    "Aerospace & Airships",
+    ["Aero", "Zeppelin", "Skyward", "Jet", "Altitude", "Contrail", "Glide", "Stratos"],
+    ["Aerospace", "Airships", "Aviation", "Aero"],
+    ["an airship", "a private jet", "a space tourism flight", "jet engines", "a drone fleet"],
+    ["Builds the airships drifting over the skyline.", "Its private jets come with optional chandeliers."]
+  ),
+  IND(
+    "industrial",
+    "Construction & Engineering",
+    ["Ironclad", "Granite", "Girder", "Keystone", "Column", "Arch", "Mortar", "Beam"],
+    ["Construction", "Engineering", "Builders", "Group"],
+    ["a skyscraper", "a bridge", "a marble plaza", "a stadium", "a tunnel"],
+    ["Builds the towers that everyone else names after themselves.", "Its cranes outnumber the Republic's trees."]
+  ),
+  IND(
+    "industrial",
+    "Machinery",
+    ["Gear", "Cog", "Turbine", "Lathe", "Forge", "Crank", "Rivet", "Hydra"],
+    ["Machinery", "Industries", "Works", "Manufacturing"],
+    ["industrial robots", "a tractor", "an excavator", "a 3D printer", "elevators"],
+    ["Makes the machines that make the machines.", "Its robots assemble yachts, and occasionally themselves."]
+  ),
+  IND(
+    "industrial",
+    "Transport & Logistics",
+    ["Freight", "Cargo", "Express", "Courier", "Haul", "Rail", "Convoy", "Port"],
+    ["Logistics", "Freight", "Transport", "Shipping"],
+    ["a container fleet", "same-day delivery", "a rail line", "a cargo airship", "a warehouse robot"],
+    ["Moves the Republic's stuff from where it is to where it's wanted.", "Delivers anything in a day, or your next delivery is late too."]
+  ),
+  IND(
+    "industrial",
+    "Business Services",
+    ["Concierge", "Butler", "Staff", "Office", "Ledger", "Audit", "Clerk", "Desk"],
+    ["Services", "Group", "Worldwide", "Associates"],
+    ["a staffing contract", "an audit", "a butler academy", "office leases", "a security detail"],
+    ["Provides butlers, bodyguards and bookkeepers to the elite.", "Its butlers are so discreet they don't appear in photos."]
+  ),
+  // Energy
+  IND(
+    "energy",
+    "Oil & Gas",
+    ["Petro", "Crude", "Derrick", "Gusher", "Spill", "Barrel", "Wildcat", "Basin"],
+    ["Petroleum", "Oil", "Energy", "Resources"],
+    ["an offshore rig", "a new oil field", "a refinery", "a gas find", "a tanker fleet"],
+    ["Pumps the oil that fuels the Republic's superyachts.", "Its rigs are visible from the Penthouse Express."]
+  ),
+  IND(
+    "energy",
+    "Renewables",
+    ["Breeze", "Solar", "Sunray", "Tidal", "Gale", "Aurora", "Helios", "Zephyr"],
+    ["Renewables", "Power", "Energy", "Green"],
+    ["a wind farm", "a solar park", "a tidal turbine", "a battery plant", "a hydrogen hub"],
+    ["Harnesses the Republic's endless sunshine and opinions.", "Its wind farm spins faster during parliamentary debates."]
+  ),
+  IND(
+    "energy",
+    "Energy Services",
+    ["Drill", "Pipeline", "Valve", "Rig", "Bore", "Pump", "Flare", "Wellhead"],
+    ["Services", "Drilling", "Energy Services", "Offshore"],
+    ["a drilling contract", "a pipeline", "a service vessel", "well maintenance", "a seismic survey"],
+    ["Rents out the drills and divers that the oil majors need.", "Booms when oil booms; sulks when it doesn't."]
+  ),
+  IND(
+    "energy",
+    "Nuclear & Fusion",
+    ["Fusion", "Isotope", "Reactor", "Atom", "Plasma", "Neutron", "Core", "Tokamak"],
+    ["Power", "Fusion", "Energy", "Atomics"],
+    ["a fusion test", "a reactor", "a fuel contract", "a small modular reactor", "a plasma milestone"],
+    ["Promises limitless clean power, any decade now.", "Its reactor glows a tasteful shade of gold."]
+  ),
+  // Materials
+  IND(
+    "materials",
+    "Gold & Precious Metals",
+    ["Gold", "Nugget", "Bullion", "Lode", "Ingot", "Aurum", "Prospect", "Vein"],
+    ["Mining", "Gold", "Resources", "Minerals"],
+    ["a gold mine", "bullion", "a silver seam", "a platinum find", "a lunar claim"],
+    ["Digs gold out of the ground so it can be put back underground in vaults.", "Rallies whenever gold makes headlines."]
+  ),
+  IND(
+    "materials",
+    "Chemicals",
+    ["Catalyst", "Polymer", "Alloy", "Carbon", "Ion", "Compound", "Resin", "Element"],
+    ["Chemicals", "Chemical", "Materials", "Industries"],
+    ["a polymer", "a fertiliser", "a coating", "a new plastic", "a specialty chemical"],
+    ["Makes the invisible ingredients in everything you own.", "Its labs smell faintly of money."]
+  ),
+  IND(
+    "materials",
+    "Steel & Metals",
+    ["Steel", "Iron", "Copper", "Anvil", "Smelt", "Foundry", "Ore", "Bronze"],
+    ["Steel", "Metals", "Mills", "Works"],
+    ["a steel mill", "copper wire", "an alloy", "aluminium sheet", "a smelter"],
+    ["Melts rocks into girders for the skyline.", "Its furnaces have not been switched off since 1902."]
+  ),
+  IND(
+    "materials",
+    "Construction Materials",
+    ["Marble", "Quarry", "Cement", "Brick", "Slate", "Terrazzo", "Gravel", "Limestone"],
+    ["Materials", "Quarries", "Aggregates", "Group"],
+    ["marble columns", "cement", "paving stones", "gold-flecked tiles", "a quarry"],
+    ["Quarries the marble for every column in the capital.", "If it's a column in Jottonia, it probably came from here."]
+  ),
+  IND(
+    "materials",
+    "Packaging",
+    ["Box", "Carton", "Wrap", "Crate", "Parcel", "Tin", "Bottle", "Seal"],
+    ["Packaging", "Containers", "Packaging Co.", "Group"],
+    ["gift boxes", "recyclable cartons", "gold foil", "glass bottles", "tins"],
+    ["Makes the boxes your luxuries arrive in. The boxes cost extra."]
+  ),
+  // Utilities
+  IND(
+    "utilities",
+    "Electric Utilities",
+    ["Volt", "Grid", "Current", "Spark", "Amp", "Watt", "Lumen", "Dynamo"],
+    ["Electric", "Power & Light", "Energy", "Utilities"],
+    ["a power plant", "grid upgrades", "a rate increase", "smart meters", "a transmission line"],
+    ["Keeps the lights on and the chandeliers sparkling.", "Its bills arrive as reliably as the sunrise."]
+  ),
+  IND(
+    "utilities",
+    "Water Utilities",
+    ["Aqua", "Spring", "Fountain", "Reservoir", "Brook", "Well", "Cascade", "Tide"],
+    ["Water", "Waterworks", "Utilities", "Aqua"],
+    ["a reservoir", "a desalination plant", "new pipes", "fountain maintenance", "a rate review"],
+    ["Supplies the water for the Republic's many, many fountains."]
+  ),
+  IND(
+    "utilities",
+    "Gas Utilities",
+    ["Flame", "Hearth", "Burner", "Pilot", "Blaze", "Glow", "Kindle", "Ember"],
+    ["Gas", "Gas & Light", "Utilities", "Energy"],
+    ["a gas network", "a storage cavern", "boiler service", "a supply contract"],
+    ["Pipes gas to every kitchen with a celebrity chef."]
+  ),
+  // Real Estate
+  IND(
+    "realestate",
+    "Residential REITs",
+    ["Manor", "Estate", "Terrace", "Villa", "Mansion", "Chateau", "Penthouse", "Residence"],
+    ["Residential", "Homes", "Properties", "Living"],
+    ["a penthouse tower", "luxury flats", "a gated estate", "student housing", "a villa portfolio"],
+    ["Owns the apartments you can't afford, and collects the rent.", "Its penthouses come with a smaller penthouse on top."]
+  ),
+  IND(
+    "realestate",
+    "Office & Retail REITs",
+    ["Plaza", "Tower", "Arcade", "Atrium", "Quarter", "Square", "Exchange", "Galleria"],
+    ["Properties", "REIT", "Realty", "Property Trust"],
+    ["an office tower", "a shopping arcade", "a marble plaza", "a lease renewal", "a mall"],
+    ["Owns the towers along Penn Street and the shops at their feet."]
+  ),
+  IND(
+    "realestate",
+    "Resort & Specialty Property",
+    ["Island", "Lagoon", "Coast", "Harbour", "Bay", "Cliff", "Shore", "Isle"],
+    ["Properties", "Holdings", "Realty", "Land"],
+    ["a private island", "a marina development", "beachfront land", "a data-centre campus", "a vineyard estate"],
+    ["Buys up coastline and sells it back to you by the metre."]
+  )
+];
+var PREFIXES = [
+  "Golden",
+  "Royal",
+  "Harbour",
+  "Capitol",
+  "Marble",
+  "Lion",
+  "Summit",
+  "Sterling",
+  "Gilded",
+  "Coastal",
+  "Sunny",
+  "Velvet",
+  "Northstar",
+  "Laurel",
+  "Monarch",
+  "Regal",
+  "Bright",
+  "Silver",
+  "Crimson",
+  "Azure",
+  "Emerald",
+  "Ivory",
+  "Noble",
+  "Grand",
+  "Republic",
+  "Jot",
+  "Penn",
+  "Old Town",
+  "Airship",
+  "Bayside",
+  "Highland",
+  "Starlight",
+  "Majestic",
+  "Platinum",
+  "Diamond",
+  "Pinnacle",
+  "Flamingo",
+  "Moonlit",
+  "Seashell",
+  "Peacock",
+  "Gondola",
+  "Bubbly",
+  "Lighthouse",
+  "Pelican",
+  "Sunflower",
+  "Opal",
+  "Saffron",
+  "Cobalt",
+  "Topaz",
+  "Tangerine",
+  "Velour",
+  "Marmalade"
+];
+var TAILS = ["ly", "wise", "ify", "io", "ora", "ex", "well", "mark", "field", "worth", "gate", "stone", "crest", "haven", "line", "point", "brook", "vale"];
+var SURNAMES = [
+  "Featherby",
+  "Goldbottom",
+  "Mintworth",
+  "Oakhurst",
+  "Bellweather",
+  "Ashgrove",
+  "Brightwater",
+  "Fairbanks",
+  "Penhallow",
+  "Quickly",
+  "Thistlewood",
+  "Highcastle",
+  "Merriweather",
+  "Dunmore",
+  "Larkspur",
+  "Whitlock",
+  "Cresswell",
+  "Fiddlesworth",
+  "Plumtree",
+  "Ravensworth",
+  "Gildersleeve",
+  "Marchbanks",
+  "Pettigrew",
+  "Wexley",
+  "Hollowell",
+  "Sunderby",
+  "Crumpet",
+  "Vandergelt",
+  "Moneybright",
+  "Coinsworth",
+  "Puddleby",
+  "Gobbleton"
+];
+var FIRSTS = [
+  "Ada",
+  "Bartholomew",
+  "Clementine",
+  "Dorian",
+  "Esmeralda",
+  "Fitzgerald",
+  "Gwendolyn",
+  "Horatio",
+  "Isadora",
+  "Jasper",
+  "Kiki",
+  "Leopold",
+  "Marigold",
+  "Nigel",
+  "Ottoline",
+  "Percival",
+  "Quentin",
+  "Rosalind",
+  "Sebastian",
+  "Tallulah",
+  "Ulysses",
+  "Violet",
+  "Winston",
+  "Xanthe",
+  "Yolanda",
+  "Zebedee",
+  "Priya",
+  "Mateo",
+  "Amara",
+  "Kenji",
+  "Fatima",
+  "Lars",
+  "Noor",
+  "Tomasz",
+  "Ines",
+  "Kwame",
+  "Mei",
+  "Rafael"
+];
+var DISTRICTS = [
+  "Penn Street",
+  "the Harbour District",
+  "Capitol Hill",
+  "the Marble Quarter",
+  "the Gold Coast",
+  "Old Town",
+  "Airship Quay",
+  "Lion Square",
+  "Sunset Heights",
+  "Port Jot",
+  "the Bullion Belt",
+  "New Jottonia"
+];
+var SALT = 1241980966;
+var u = (i, k) => hash32(SALT, i, k) / 4294967296;
+var pickOf = (arr, i, k) => arr[hash32(SALT, i, k) % arr.length];
+var range = (r, i, k) => r[0] + (r[1] - r[0]) * u(i, k);
+var logRange = (lo, hi, i, k) => Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * u(i, k));
+var TIERS = {
+  mega: { label: "Mega cap", cap: [15e10, 9e11], price: [120, 900], depth: [55e6, 9e7], volMult: 0.8, eventRate: 1, earningsEveryDays: 7 },
+  large: { label: "Large cap", cap: [2e10, 15e10], price: [40, 420], depth: [2e7, 5e7], volMult: 0.9, eventRate: 0.6, earningsEveryDays: 7 },
+  mid: { label: "Mid cap", cap: [3e9, 2e10], price: [15, 160], depth: [6e6, 2e7], volMult: 1.1, eventRate: 0.3, earningsEveryDays: 28 },
+  small: { label: "Small cap", cap: [4e8, 3e9], price: [4, 60], depth: [2e6, 6e6], volMult: 1.3, eventRate: 0.15, earningsEveryDays: 28 },
+  micro: { label: "Micro cap", cap: [5e7, 4e8], price: [1.5, 15], depth: [6e5, 16e5], volMult: 1.6, eventRate: 0.08, earningsEveryDays: 28 }
+};
+function tierFor(i) {
+  if (i < 11) return "large";
+  if (i < 44) return u(i, 1) < 0.5 ? "large" : "mid";
+  const x = u(i, 1);
+  return x < 0.03 ? "mega" : x < 0.15 ? "large" : x < 0.45 ? "mid" : x < 0.8 ? "small" : "micro";
+}
+function fundamentalsFor(key, sector, tier, refPrice, shares) {
+  const s = SECTORS[sector];
+  const loss = (tier === "small" || tier === "micro" || tier === "mid") && u(key, 40) < s.lossChance * (tier === "mid" ? 0.4 : 1);
+  const pe = range(s.pe, key, 41);
+  const netMargin = loss ? -range([0.05, 0.4], key, 42) : range(s.margin, key, 42);
+  const epsAbs = refPrice / pe;
+  const eps = Math.round(loss ? -epsAbs * range([0.2, 0.8], key, 43) : epsAbs);
+  const revenue = Math.round(Math.abs(eps * shares / netMargin));
+  return { eps, revenue: Number.isSafeInteger(revenue) ? revenue : Math.round(Number.MAX_SAFE_INTEGER / 4), netMargin: Math.round(netMargin * 1e3) / 1e3, debtToEquity: Math.round(range(s.debt, key, 44) * 100) / 100 };
+}
+function makeName(i, ind) {
+  const core = pickOf(ind.cores, i, 10);
+  const suffix = pickOf(ind.suffixes, i, 11);
+  const style = hash32(SALT, i, 12) % 6;
+  switch (style) {
+    case 0:
+      return `${pickOf(PREFIXES, i, 13)} ${core} ${suffix}`;
+    case 1:
+      return `${core}${pickOf(TAILS, i, 14)} ${suffix}`;
+    case 2:
+      return `${pickOf(SURNAMES, i, 15)} ${suffix}`;
+    case 3:
+      return `${pickOf(SURNAMES, i, 15)} & ${pickOf(SURNAMES, i, 16)}`;
+    case 4:
+      return `${pickOf(PREFIXES, i, 13)} ${core}`;
+    default:
+      return `${core}${pickOf(TAILS, i, 14)}`;
+  }
+}
+function tickerCandidates(name, i) {
+  const words = name.toUpperCase().replace(/[^A-Z ]/g, "").split(/\s+/).filter(Boolean);
+  const letters = words.join("");
+  const cons = letters[0] + letters.slice(1).replace(/[AEIOU]/g, "");
+  const out = [
+    cons.slice(0, 4),
+    words[0].slice(0, 2) + (words[1] ?? words[0]).slice(0, 2),
+    words.map((w) => w[0]).join("").padEnd(3, letters[1] ?? "X").slice(0, 4),
+    letters.slice(0, 4),
+    cons.slice(0, 3)
+  ];
+  for (let k = 0; k < 6; k++) {
+    out.push(cons.slice(0, 2) + String.fromCharCode(65 + hash32(SALT, i, 30 + k) % 26) + String.fromCharCode(65 + hash32(SALT, i, 40 + k) % 26));
+  }
+  return out.filter((t) => t.length >= 3);
+}
+function generateUniverse(count, takenTickers, takenNames) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const sector = SECTOR_ORDER[i % SECTOR_ORDER.length];
+    const inds = INDUSTRIES.filter((d) => d.sector === sector);
+    const ind = pickOf(inds, i, 2);
+    let name = makeName(i, ind);
+    for (let salt = 1; takenNames.has(name.toLowerCase()); salt++) name = makeName(i + salt * 100003, ind);
+    takenNames.add(name.toLowerCase());
+    const ticker = tickerCandidates(name, i).find((t) => !takenTickers.has(t)) ?? (() => {
+      let t = "";
+      for (let k = 0; !t || takenTickers.has(t); k++) t = Array.from({ length: 4 }, (_, j) => String.fromCharCode(65 + hash32(SALT, i, 90 + k, j) % 26)).join("");
+      return t;
+    })();
+    takenTickers.add(ticker);
+    const tier = tierFor(i);
+    const tp = TIERS[tier];
+    const s = SECTORS[sector];
+    const priceP = Math.round(logRange(tp.price[0], tp.price[1], i, 20) * 100) / 100;
+    const refPrice = penn(priceP);
+    const cap = logRange(tp.cap[0], tp.cap[1], i, 21);
+    const sharesOutstanding = Math.max(1e6, Math.round(cap / priceP / 1e3) * 1e3);
+    const fundamentals = fundamentalsFor(hash32(SALT, i, 99), sector, tier, refPrice, sharesOutstanding);
+    const pays = fundamentals.eps > 0 && u(i, 22) < s.divChance * (tier === "micro" ? 0.3 : tier === "small" ? 0.6 : 1);
+    const ceo = `${pickOf(FIRSTS, i, 23)} ${pickOf(SURNAMES, i, 24)}`;
+    const products = [0, 1, 2].map((k) => ind.products[(hash32(SALT, i, 25) + k) % ind.products.length]);
+    const founded = Math.round(tier === "micro" || tier === "small" ? range([1995, 2025], i, 26) : range([1850, 2015], i, 26));
+    const id = `co_${ticker.toLowerCase()}`;
+    out.push({
+      id,
+      ticker,
+      name,
+      sector,
+      industry: ind.name,
+      tier,
+      tagline: pickOf(TAGLINES, i, 27).replace("{industry}", ind.name.toLowerCase()),
+      profile: `${name} is a ${tp.label.toLowerCase()} ${ind.name.toLowerCase()} company headquartered in ${pickOf(DISTRICTS, i, 28)}, founded in ${founded}. ${pickOf(ind.blurbs, i, 29)}`,
+      ceo,
+      founded,
+      sharesOutstanding,
+      refPrice,
+      volPerDay: Math.round(range(s.vol, i, 31) * tp.volMult * 1e4) / 1e4,
+      beta: Math.round(range(s.beta, i, 32) * 100) / 100,
+      driftPerDay: Math.round((1e-4 + 5e-4 * u(i, 33)) * 1e5) / 1e5,
+      dividendPerDay: pays ? Math.round(range(s.divYield, i, 34) * 1e5) / 1e5 : 0,
+      liquidityDepth: penn(Math.round(logRange(tp.depth[0], tp.depth[1], i, 35) / 1e3) * 1e3),
+      color: s.color,
+      products,
+      fundamentals,
+      eventRate: tp.eventRate,
+      earningsEveryDays: tp.earningsEveryDays
+    });
+  }
+  return out;
+}
+var TAGLINES = [
+  "Leaders in {industry}, or at least loud about it.",
+  "Quietly profitable. Loudly dressed.",
+  "Family-run since forever. The family is very rich.",
+  "The Republic's favourite name in {industry}.",
+  "Disrupting {industry}, one press release at a time.",
+  "Built on gold, marble and quarterly guidance.",
+  "Proudly Jottonian. Occasionally profitable.",
+  "Serious about {industry}. Not serious about anything else.",
+  "Small company, big ambitions, bigger office.",
+  "Trusted by citizens who read the small print."
+];
+
+// src/engine/companies.ts
+var HAND_MADE = [
   {
     id: "co_pxvt",
     ticker: "PXVT",
@@ -162,7 +899,7 @@ var COMPANIES = [
     id: "co_vrmf",
     ticker: "VRMF",
     name: "Vroomfield Motors",
-    sector: "automotive",
+    sector: "consumer",
     tagline: "Zero to sixty in a reasonable amount of time.",
     profile: "Builds the Republic's favourite sedans and the controversial Vroomfield Hovercoupe. Recalls are a proud company tradition.",
     ceo: "Dash Vroomfield III",
@@ -181,7 +918,7 @@ var COMPANIES = [
     id: "co_gltr",
     ticker: "GLTR",
     name: "Glitterbox Pictures",
-    sector: "entertainment",
+    sector: "communication",
     tagline: "Sequels to sequels since 1931.",
     profile: 'Hollywood-on-the-Bay film studio behind the "Capital Punishment" heist franchise and an alarming number of talking-animal musicals.',
     ceo: "Starla Reels",
@@ -238,7 +975,7 @@ var COMPANIES = [
     id: "co_crum",
     ticker: "CRUM",
     name: "Crumbly Biscuit Co.",
-    sector: "consumer",
+    sector: "staples",
     tagline: "A Jottonian tradition, now 4% smaller.",
     profile: "Makes the iconic Crumbly Gold biscuit and the Republic's most aggressively marketed breakfast cereal. Steady, sugary, defensive.",
     ceo: "Hattie Crumb",
@@ -257,7 +994,7 @@ var COMPANIES = [
     id: "co_luxl",
     ticker: "LUXL",
     name: "Lux & Lather",
-    sector: "consumer",
+    sector: "staples",
     tagline: "Smell like money.",
     profile: 'Luxury cosmetics and fragrance house. Its "Eau de Spenn" perfume reportedly smells like a freshly minted banknote.',
     ceo: "Celeste Lather",
@@ -353,7 +1090,7 @@ var COMPANIES = [
     id: "co_chfr",
     ticker: "CHFR",
     name: "Chauffeurbot Mobility",
-    sector: "automotive",
+    sector: "consumer",
     tagline: "Self-driving limousines. Self-tipping coming soon.",
     profile: "Runs a fleet of autonomous stretch limos across Jottonia City. Riders praise the minibar; pedestrians praise the airbags.",
     ceo: "Miles Ferrari-Nope",
@@ -372,7 +1109,7 @@ var COMPANIES = [
     id: "co_yach",
     ticker: "YACH",
     name: "Marina Yachtworks",
-    sector: "automotive",
+    sector: "consumer",
     tagline: "If you have to ask, buy two.",
     profile: "Builds superyachts in the Gilded Gulf shipyards. Order books swell when the market booms and sink when it doesn't.",
     ceo: "Captain Bligh Goldsworth",
@@ -391,7 +1128,7 @@ var COMPANIES = [
     id: "co_jplx",
     ticker: "JPLX",
     name: "Jottoplex Arenas",
-    sector: "entertainment",
+    sector: "communication",
     tagline: "Every seat a skybox.",
     profile: "Owns the Republic's stadiums and the Golden Gladiators esports league. Ticket prices are a closely guarded state secret.",
     ceo: "Roxy Megaphone",
@@ -410,7 +1147,7 @@ var COMPANIES = [
     id: "co_sprk",
     ticker: "SPRK",
     name: "Sparkle Records",
-    sector: "entertainment",
+    sector: "communication",
     tagline: "Hits. Mostly.",
     profile: "Music label behind the chart-topping boy band The Dividends and the national anthem remix nobody requested.",
     ceo: "Jazz Hands",
@@ -448,7 +1185,7 @@ var COMPANIES = [
     id: "co_bubl",
     ticker: "BUBL",
     name: "Bubblesip Beverages",
-    sector: "consumer",
+    sector: "staples",
     tagline: "The fizz that built a Republic.",
     profile: "Makes Goldfizz soda, Spenn Punch and a sparkling water so premium it comes with a certificate of authenticity.",
     ceo: "Fanny Fizzwater",
@@ -505,7 +1242,7 @@ var COMPANIES = [
     id: "co_grsh",
     ticker: "GRSH",
     name: "Goldrush Mining Corp",
-    sector: "industrial",
+    sector: "materials",
     tagline: "In Gold We Trust. In Goldrush, we dig.",
     profile: "Mines the Republic's gold \u2014 and, according to rumour, the Moon. Tends to rally whenever gold makes headlines.",
     ceo: "Nugget McGraw",
@@ -540,60 +1277,56 @@ var COMPANIES = [
     products: ["the PenthouseExpress", "glass sky-lifts", "a maintenance contract"]
   }
 ];
-var COMPANY_BY_TICKER = Object.fromEntries(
-  COMPANIES.map((c) => [c.ticker, c])
-);
-
-// src/engine/rng.ts
-function hash32(...values) {
-  let h = 2166136261 ^ values.length;
-  for (const raw of values) {
-    let v = Math.floor(raw) | 0;
-    v = Math.imul(v ^ v >>> 16, 2246822507);
-    v = Math.imul(v ^ v >>> 13, 3266489909);
-    v ^= v >>> 16;
-    h = Math.imul(h ^ v, 16777619);
-    h ^= h >>> 15;
-  }
-  h = Math.imul(h ^ h >>> 16, 2146121005);
-  h = Math.imul(h ^ h >>> 15, 2221713035);
-  h ^= h >>> 16;
-  return h >>> 0;
-}
-function uniform(seed, ...keys) {
-  return hash32(seed, ...keys) / 4294967296;
-}
-function normal(seed, ...keys) {
-  const u1 = Math.max(uniform(seed, ...keys, 1), 1e-12);
-  const u2 = uniform(seed, ...keys, 2);
-  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-}
-function between(seed, lo, hi, ...keys) {
-  return lo + (hi - lo) * uniform(seed, ...keys);
-}
-function pickIndex(seed, length, ...keys) {
-  return Math.min(length - 1, Math.floor(uniform(seed, ...keys) * length));
-}
-function strKey(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-var STREAM = {
-  regime: 1,
-  marketShock: 2,
-  sectorShock: 3,
-  idio: 4,
-  event: 5,
-  eventKind: 6,
-  eventSize: 7,
-  rumorTruth: 8,
-  newsTemplate: 9,
-  earningsSchedule: 10,
-  rivals: 11,
-  macro: 12,
-  fundamentalDrift: 13
+var HAND_META = {
+  PXVT: ["IT Services", "mega"],
+  QUIL: ["Software", "large"],
+  SPIL: ["Oil & Gas", "mega"],
+  BRZW: ["Renewables", "large"],
+  VRMF: ["Automobiles", "large"],
+  GLTR: ["Media & Entertainment", "large"],
+  GLDF: ["Banks", "mega"],
+  TRIN: ["Insurance", "large"],
+  CRUM: ["Food & Beverage", "large"],
+  LUXL: ["Household & Personal Care", "large"],
+  PNCA: ["Pharmaceuticals", "large"],
+  CRNE: ["Construction & Engineering", "large"],
+  HIVE: ["Machinery", "mid"],
+  FZZN: ["Nuclear & Fusion", "mid"],
+  CHFR: ["Automobiles", "mid"],
+  YACH: ["Leisure & Yachting", "mid"],
+  JPLX: ["Media & Entertainment", "mid"],
+  SPRK: ["Media & Entertainment", "mid"],
+  VRCP: ["Asset Management", "mid"],
+  BUBL: ["Beverages", "mid"],
+  GRIN: ["Health Care Providers", "mid"],
+  AGLS: ["Biotechnology", "mid"],
+  GRSH: ["Gold & Precious Metals", "large"],
+  LIFT: ["Machinery", "mid"]
 };
+var COMPANIES = HAND_MADE.map((c) => {
+  const [industry, tier] = HAND_META[c.ticker];
+  return {
+    ...c,
+    industry,
+    tier,
+    fundamentals: (() => {
+      const f = fundamentalsFor(strKey(c.ticker), c.sector, tier, c.refPrice, c.sharesOutstanding);
+      return c.dividendPerDay > 0 && f.eps < 0 ? { ...f, eps: -f.eps, netMargin: -f.netMargin } : f;
+    })(),
+    eventRate: 1,
+    earningsEveryDays: 7
+  };
+});
+var JOT12 = COMPANIES.slice(0, 12).map((c) => c.ticker);
+var MAX_UNIVERSE = 2e3;
+var UNIVERSE = [
+  ...COMPANIES,
+  ...generateUniverse(MAX_UNIVERSE - COMPANIES.length, new Set(COMPANIES.map((c) => c.ticker)), new Set(COMPANIES.map((c) => c.name.toLowerCase())))
+];
+var COMPANY_BY_TICKER = Object.fromEntries(
+  UNIVERSE.map((c) => [c.ticker, c])
+);
+var UNIVERSE_INDEX = Object.fromEntries(UNIVERSE.map((c, i) => [c.ticker, i]));
 
 // src/engine/market.ts
 var REGIMES = {
@@ -622,17 +1355,41 @@ function newCompanyMarket(c, at) {
     dayVolume: 0
   };
 }
-function createMarket(startAt) {
+function listedDefs(market) {
+  const n = Object.keys(market.companies).length;
+  if (listedCache.market === market && listedCache.n === n) return listedCache.defs;
+  const defs = UNIVERSE.filter((c) => market.companies[c.ticker]);
+  listedCache.market = market;
+  listedCache.n = n;
+  listedCache.defs = defs;
+  return defs;
+}
+var listedCache = { market: null, n: -1, defs: [] };
+var IPO_WAVE = 6;
+function createMarket(startAt, universeSize = COMPANIES.length) {
   const companies = {};
-  for (const c of COMPANIES) companies[c.ticker] = newCompanyMarket(c, startAt);
+  for (const c of UNIVERSE.slice(0, universeSize)) companies[c.ticker] = newCompanyMarket(c, startAt);
   return { tick: 0, lastTickAt: startAt, regime: "calm", companies, pendingRumors: [] };
 }
-function ensureCompanies(market) {
+function ensureCompanies(market, universeSize = COMPANIES.length) {
   const events = [];
-  for (const c of COMPANIES) {
+  const added = [];
+  for (const c of UNIVERSE.slice(0, universeSize)) {
     if (market.companies[c.ticker]) continue;
     market.companies[c.ticker] = newCompanyMarket(c, market.lastTickAt);
-    events.push({ id: `ipo_${c.ticker}`, tick: market.tick, at: market.lastTickAt, kind: "ipo", ticker: c.ticker, impact: 0, data: { price: c.refPrice } });
+    added.push(c);
+  }
+  if (added.length > IPO_WAVE) {
+    events.push({
+      id: `ipo_wave_${market.tick}_${added.length}`,
+      tick: market.tick,
+      at: market.lastTickAt,
+      kind: "listing_wave",
+      impact: 0,
+      data: { count: added.length, tickers: added.slice(0, 8).map((c) => c.ticker).join(",") }
+    });
+  } else {
+    for (const c of added) events.push({ id: `ipo_${c.ticker}`, tick: market.tick, at: market.lastTickAt, kind: "ipo", ticker: c.ticker, impact: 0, data: { price: c.refPrice } });
   }
   return events;
 }
@@ -667,16 +1424,16 @@ function applyOrderPressure(market, config, ticker, side, notional) {
   cm.pendingImpact = Math.max(-cap, Math.min(cap, cm.pendingImpact + signed));
   return signed;
 }
-function weekTicks(config) {
-  return config.ticksPerDay * 7;
+function earningsPeriodTicks(config, ticker) {
+  return config.ticksPerDay * (COMPANY_BY_TICKER[ticker]?.earningsEveryDays ?? 7);
 }
 function earningsTickFor(seed, config, ticker, week) {
-  const wt = weekTicks(config);
+  const wt = earningsPeriodTicks(config, ticker);
   const offset = config.ticksPerDay / 24 + hash32(seed, STREAM.earningsSchedule, week, strKey(ticker)) % (wt - config.ticksPerDay / 12);
   return week * wt + Math.floor(offset);
 }
 function nextEarningsTick(seed, config, ticker, fromTick) {
-  const wt = weekTicks(config);
+  const wt = earningsPeriodTicks(config, ticker);
   let week = Math.floor(fromTick / wt);
   for (let i = 0; i < 3; i++, week++) {
     const t = earningsTickFor(seed, config, ticker, week);
@@ -745,20 +1502,23 @@ function stepMarket(market, seed, config, at) {
   const maxMove = Math.log(1 + config.maxTickMove);
   const retention = config.transientRetention;
   const pull = FUNDAMENTAL_PULL_PER_DAY / tpd;
-  for (const def of COMPANIES) {
+  for (const def of listedDefs(market)) {
     const cm = market.companies[def.ticker];
     const key = strKey(def.ticker);
     let permanent = 0;
     let transientJump = 0;
-    const week = Math.floor(tick / weekTicks(config));
-    if (earningsTickFor(seed, config, def.ticker, week) === tick) {
+    const period = Math.floor(tick / earningsPeriodTicks(config, def.ticker));
+    if (earningsTickFor(seed, config, def.ticker, period) === tick) {
       const surprise = normal(seed, STREAM.eventSize, tick, key, 11);
       const impact = Math.max(-0.15, Math.min(0.15, surprise * 0.045));
       const kind = impact > 0.012 ? "earnings_beat" : impact < -0.012 ? "earnings_miss" : "earnings_inline";
       permanent += impact;
-      events.push({ id: eventId(tick, n++), tick, at, kind, ticker: def.ticker, impact, data: { surprise: Math.round(surprise * 100) / 100 } });
+      const expected = cm.eps ?? def.fundamentals.eps;
+      const reported = Math.round(expected + Math.abs(expected) * (Math.exp(impact * 2.5) - 1));
+      cm.eps = reported;
+      events.push({ id: eventId(tick, n++), tick, at, kind, ticker: def.ticker, impact, data: { surprise: Math.round(surprise * 100) / 100, eps: reported, expected } });
     }
-    if (uniform(seed, STREAM.event, tick, key) < config.companyEventsPerDay / tpd) {
+    if (uniform(seed, STREAM.event, tick, key) < config.companyEventsPerDay * def.eventRate / tpd) {
       const kind = weighted(seed, COMPANY_EVENT_WEIGHTS, STREAM.eventKind, tick, key);
       const id = eventId(tick, n++);
       const r = (lo, hi) => between(seed, lo, hi, STREAM.eventSize, tick, key);
@@ -863,6 +1623,7 @@ function stepMarket(market, seed, config, at) {
       last.c = cm.price;
     }
     if (dayRolled) {
+      cm.prevDayOpen = cm.dayOpen;
       cm.dayOpen = cm.price;
       cm.dayHigh = cm.price;
       cm.dayLow = cm.price;
@@ -965,22 +1726,48 @@ function articleFor(e, seed, market, config) {
     const rumor = fill(pick(seed, up ? RUMOR_UP : RUMOR_DOWN, rumorKey, 3), { product: pick(seed, c.products, rumorKey, 2) });
     const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor, tagline: c.tagline.replace(/\.$/, ""), price: formatPenn(Number(e.data?.price ?? c.refPrice)) };
     const label = e.kind === "rumor" ? "rumor" : e.kind === "rumor_denied" ? "denied" : e.kind === "circuit_halt" || e.kind === "ipo" ? "notice" : "confirmed";
+    const body = t.b.map((b) => fill(b, v));
+    if (e.kind.startsWith("earnings") && typeof e.data?.eps === "number" && typeof e.data?.expected === "number") {
+      const eps = Number(e.data.eps), exp = Number(e.data.expected);
+      body.push(`Annualised earnings per share: ${formatPenn(eps)} against ${formatPenn(exp)} expected${eps < 0 ? " \u2014 still loss-making" : ""}.`);
+    }
+    const big = c.tier === "mega" || c.tier === "large";
     return {
       ...base,
       label,
       section: c.sector,
       headline: fill(t.h, v),
       dek: fill(t.d, v),
-      body: t.b.map((b) => fill(b, v)),
+      body,
       tickers: [c.ticker],
-      major: Math.abs(e.impact) >= 0.05 || e.kind === "scandal" || e.kind.startsWith("earnings") || e.kind === "circuit_halt" || e.kind === "ipo"
+      major: big ? Math.abs(e.impact) >= 0.05 || e.kind === "scandal" || e.kind.startsWith("earnings") || e.kind === "circuit_halt" || e.kind === "ipo" : Math.abs(e.impact) >= 0.09 || e.kind === "scandal"
     };
   }
   if (e.sector && (e.kind === "sector_boom" || e.kind === "supply_disruption")) {
     const t = pick(seed, SECTOR_TPL[e.kind], k);
-    const members = COMPANIES.filter((c) => c.sector === e.sector);
-    const v = { sector: SECTORS[e.sector].label, companies: members.map((m) => `${m.name} (${m.ticker})`).join(", ") };
-    return { ...base, label: "confirmed", section: e.sector, headline: fill(t.h, v), dek: fill(t.d, v), body: t.b.map((b) => fill(b, v)), tickers: members.map((m) => m.ticker), major: true };
+    const tierRank = (x) => Object.keys(TIERS).indexOf(x);
+    const members = listedDefs(market).filter((c) => c.sector === e.sector).sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+    const named = members.slice(0, 4).map((m) => `${m.name} (${m.ticker})`).join(", ");
+    const v = { sector: SECTORS[e.sector].label, companies: members.length > 4 ? `${named} and ${members.length - 4} other listed companies` : named };
+    return { ...base, label: "confirmed", section: e.sector, headline: fill(t.h, v), dek: fill(t.d, v), body: t.b.map((b) => fill(b, v)), tickers: members.slice(0, 8).map((m) => m.ticker), major: true };
+  }
+  if (e.kind === "listing_wave") {
+    const count = Number(e.data?.count ?? 0);
+    const tickers = String(e.data?.tickers ?? "").split(",").filter(Boolean);
+    return {
+      ...base,
+      label: "notice",
+      section: "markets",
+      headline: `Jottonia Exchange welcomes ${count.toLocaleString("en-US")} new listings`,
+      dek: "The biggest listing day in the Republic's history. Every sector, every size \u2014 from mega caps to penny stocks.",
+      body: [
+        `${count.toLocaleString("en-US")} companies began trading today at their listing prices, across all eleven sectors of the exchange.`,
+        "Smaller companies trade in thinner markets: expect wider spreads, more slippage and sharper moves. Larger companies report earnings weekly; smaller ones every four weeks.",
+        "Browse them all in Robin U \u2192 Markets. New listings have no price history before today."
+      ],
+      tickers: tickers.slice(0, 8),
+      major: true
+    };
   }
   if (e.kind in MACRO_TPL) {
     const t = MACRO_TPL[e.kind];
@@ -1003,11 +1790,14 @@ function articleFor(e, seed, market, config) {
   return null;
 }
 function dailyMovers(market, config) {
-  return COMPANIES.map((c) => {
+  return listedDefs(market).map((c) => {
     const cm = market.companies[c.ticker];
-    const target = market.tick - config.ticksPerDay;
-    const ref = [...cm.candles].reverse().find((cd) => cd.tick <= target) ?? cm.candles[0];
-    const base = ref ? ref.c : cm.raw[0];
+    let base = cm.prevDayOpen;
+    if (base == null) {
+      const target = market.tick - config.ticksPerDay;
+      const ref = [...cm.candles].reverse().find((cd) => cd.tick <= target) ?? cm.candles[0];
+      base = ref ? ref.c : cm.raw[0];
+    }
     return { ticker: c.ticker, name: c.name, pct: base ? cm.price / base - 1 : 0 };
   }).sort((a, b) => b.pct - a.pct);
 }
@@ -1015,7 +1805,10 @@ function dailyBrief(e, market, config) {
   const movers = dailyMovers(market, config);
   const top = movers.slice(0, 3);
   const bottom = movers.slice(-3).reverse();
-  const avg = movers.reduce((s, m) => s + m.pct, 0) / movers.length;
+  const jot = movers.filter((m) => JOT12.includes(m.ticker));
+  const avg = (jot.length ? jot : movers).reduce((s, m) => s + m.pct, 0) / Math.max(1, (jot.length ? jot : movers).length);
+  const broad = movers.reduce((s, m) => s + m.pct, 0) / Math.max(1, movers.length);
+  const advancers = movers.filter((m) => m.pct > 0).length;
   return {
     id: `art_${e.id}`,
     tick: e.tick,
@@ -1028,6 +1821,7 @@ function dailyBrief(e, market, config) {
     body: [
       `Best performers over the last market day: ${top.map((m) => `${m.name} (${formatPct(m.pct, 1)})`).join("; ")}.`,
       `Laggards: ${bottom.map((m) => `${m.name} (${formatPct(m.pct, 1)})`).join("; ")}.`,
+      `Across all ${movers.length.toLocaleString("en-US")} listed companies the average move was ${formatPct(broad, 1)}, with ${advancers.toLocaleString("en-US")} advancing and ${(movers.length - advancers).toLocaleString("en-US")} declining.`,
       "Past performance is not a forecast. Even here."
     ],
     tickers: [...top, ...bottom].map((m) => m.ticker),
@@ -1118,18 +1912,19 @@ function seasonFor(nowMs, cfg) {
 }
 
 // src/server/worker.ts
-var KEEP_RAW = 20;
-var KEEP_CANDLES = 100;
+var KEEP_RAW = 16;
+var KEEP_CANDLES = 2;
 var MAX_TICKS_PER_RUN = 240;
+var MAX_TICK_ROWS_PER_RUN = 4e4;
 function trimMarket(m) {
   const companies = {};
   for (const [t, c] of Object.entries(m.companies)) {
-    companies[t] = { ...c, raw: c.raw.slice(-KEEP_RAW), rawT: c.rawT.slice(-KEEP_RAW), candles: c.candles.slice(-KEEP_CANDLES) };
+    companies[t] = { ...c, raw: c.raw.slice(-KEEP_RAW), rawT: [], candles: c.candles.slice(-KEEP_CANDLES) };
   }
   return { ...m, companies };
 }
 function quotesFor(market) {
-  return COMPANIES.map((c) => {
+  return listedDefs(market).map((c) => {
     const q = getQuote(market, c.ticker);
     const cm = market.companies[c.ticker];
     return {
@@ -1148,13 +1943,13 @@ function quotesFor(market) {
   });
 }
 function earningsFor(seed, config, market) {
-  return Object.fromEntries(COMPANIES.map((c) => [c.ticker, nextEarningsTick(seed, config, c.ticker, market.tick)]));
+  return Object.fromEntries(listedDefs(market).map((c) => [c.ticker, nextEarningsTick(seed, config, c.ticker, market.tick)]));
 }
 var candleRow = (ticker, c) => [ticker, c.tick, c.t, c.o, c.h, c.l, c.c];
 function buildInit(seed, nowMs, config = DEFAULT_CONFIG) {
   const warmup = Math.floor(config.ticksPerDay * 2.5);
   const start = nowMs - warmup * config.tickMs;
-  const m = createMarket(start);
+  const m = createMarket(start, config.universeSize);
   const news = [];
   for (let i = 1; i <= warmup; i++) {
     const out = stepMarket(m, seed, config, start + i * config.tickMs);
@@ -1165,7 +1960,7 @@ function buildInit(seed, nowMs, config = DEFAULT_CONFIG) {
   }
   const ticks = [];
   const candles = [];
-  for (const c of COMPANIES) {
+  for (const c of listedDefs(m)) {
     const cm = m.companies[c.ticker];
     cm.raw.forEach((p, i) => ticks.push([c.ticker, m.tick - (cm.raw.length - 1 - i), cm.rawT[i], p]));
     for (const cd of cm.candles) candles.push(candleRow(c.ticker, cd));
@@ -1193,8 +1988,11 @@ function buildStep(load, nowMs = load.nowMs) {
   const market = load.market;
   const season = load.season;
   const fromTick = Number(load.tick);
+  for (const cm of Object.values(market.companies)) {
+    if (!cm.rawT || cm.rawT.length !== cm.raw.length) cm.rawT = cm.raw.map((_, i) => market.lastTickAt - (cm.raw.length - 1 - i) * config.tickMs);
+  }
   const ipoNews = [];
-  for (const e of ensureCompanies(market)) {
+  for (const e of ensureCompanies(market, config.universeSize)) {
     const a = articleFor(e, seed, market, config);
     if (a) ipoNews.push(a);
   }
@@ -1206,7 +2004,8 @@ function buildStep(load, nowMs = load.nowMs) {
     market.lastTickAt += (due - config.maxCatchUpTicks) * config.tickMs;
     due = config.maxCatchUpTicks;
   }
-  const n = Math.max(0, Math.min(due, MAX_TICKS_PER_RUN));
+  const perRun = Math.max(1, Math.min(MAX_TICKS_PER_RUN, Math.floor(MAX_TICK_ROWS_PER_RUN / Math.max(1, listedDefs(market).length))));
+  const n = Math.max(0, Math.min(due, perRun));
   const ticks = [];
   const touched = /* @__PURE__ */ new Map();
   const news = [...ipoNews];
@@ -1225,7 +2024,7 @@ function buildStep(load, nowMs = load.nowMs) {
       if (a) news.push(a);
     }
     for (const d of out.dividends) dividends.push({ tick: out.tick, ...d });
-    for (const c of COMPANIES) {
+    for (const c of listedDefs(market)) {
       const cm = market.companies[c.ticker];
       ticks.push([c.ticker, out.tick, at, cm.price]);
       const last = cm.candles[cm.candles.length - 1];

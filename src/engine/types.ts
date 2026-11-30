@@ -26,6 +26,10 @@ export interface CompanyMarket {
   haltedUntilTick: number;
   /** Total volume (shares) traded by players this market day. */
   dayVolume: number;
+  /** Latest reported annual EPS (minor units). Absent until the first report; use the listing fundamentals. */
+  eps?: number;
+  /** Day open of the previous market day (for day-over-day movers without candle history). */
+  prevDayOpen?: number;
 }
 
 export type MarketEventKind =
@@ -34,7 +38,7 @@ export type MarketEventKind =
   | 'analyst_upgrade' | 'analyst_downgrade'
   | 'rumor' | 'rumor_confirmed' | 'rumor_denied'
   | 'sector_boom' | 'supply_disruption'
-  | 'macro_rate_cut' | 'macro_rate_hike' | 'macro_gdp_beat' | 'macro_gdp_miss' | 'macro_gold_rush' | 'macro_tax_hike' | 'ipo'
+  | 'macro_rate_cut' | 'macro_rate_hike' | 'macro_gdp_beat' | 'macro_gdp_miss' | 'macro_gold_rush' | 'macro_tax_hike' | 'ipo' | 'listing_wave'
   | 'regime_change' | 'dividend' | 'circuit_halt' | 'daily_brief' | 'season_awards' | 'round_notice';
 
 export interface MarketEvent {

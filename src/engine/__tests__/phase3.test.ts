@@ -1,6 +1,7 @@
+import { DEFAULT_CONFIG } from '../config';
 import { describe, expect, it } from 'vitest';
 import {
-  addPriceAlert, advance, COMPANIES, deserialize, removePriceAlert, serialize,
+  addPriceAlert, advance, deserialize, removePriceAlert, serialize,
 } from '../index';
 import { T0, withCitizen } from './helpers';
 
@@ -17,7 +18,7 @@ describe('Phase 3: new listings (IPO)', () => {
       expect(c.raw.length).toBeLessThanOrEqual(6); // history starts at the IPO — none invented
       expect(restored.news.some((a) => a.eventKind === 'ipo' && a.tickers.includes(t))).toBe(true);
     }
-    expect(Object.keys(restored.market.companies).length).toBe(COMPANIES.length);
+    expect(Object.keys(restored.market.companies).length).toBe(DEFAULT_CONFIG.universeSize);
   });
 });
 

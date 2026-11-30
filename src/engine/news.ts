@@ -1,6 +1,6 @@
-import { COMPANIES, COMPANY_BY_TICKER, SECTORS, type Sector } from './companies';
+import { COMPANY_BY_TICKER, JOT12, SECTORS, TIERS, type Sector } from './companies';
 import type { EconomyConfig } from './config';
-import { REGIME_LABEL } from './market';
+import { listedDefs, REGIME_LABEL } from './market';
 import { formatPct, formatPenn } from './money';
 import { pickIndex, STREAM, strKey } from './rng';
 import type { MarketEvent, MarketState, NewsArticle, NewsLabel } from './types';
@@ -101,18 +101,44 @@ export function articleFor(
     const rumor = fill(pick(seed, up ? RUMOR_UP : RUMOR_DOWN, rumorKey, 3), { product: pick(seed, c.products, rumorKey, 2) });
     const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor, tagline: c.tagline.replace(/\.$/, ''), price: formatPenn(Number(e.data?.price ?? c.refPrice)) };
     const label: NewsLabel = e.kind === 'rumor' ? 'rumor' : e.kind === 'rumor_denied' ? 'denied' : e.kind === 'circuit_halt' || e.kind === 'ipo' ? 'notice' : 'confirmed';
+    const body = t.b.map((b) => fill(b, v));
+    if (e.kind.startsWith('earnings') && typeof e.data?.eps === 'number' && typeof e.data?.expected === 'number') {
+      const eps = Number(e.data.eps), exp = Number(e.data.expected);
+      body.push(`Annualised earnings per share: ${formatPenn(eps)} against ${formatPenn(exp)} expected${eps < 0 ? ' — still loss-making' : ''}.`);
+    }
+    const big = c.tier === 'mega' || c.tier === 'large';
     return {
       ...base, label, section: c.sector,
-      headline: fill(t.h, v), dek: fill(t.d, v), body: t.b.map((b) => fill(b, v)), tickers: [c.ticker],
-      major: Math.abs(e.impact) >= 0.05 || e.kind === 'scandal' || e.kind.startsWith('earnings') || e.kind === 'circuit_halt' || e.kind === 'ipo',
+      headline: fill(t.h, v), dek: fill(t.d, v), body, tickers: [c.ticker],
+      major: big
+        ? Math.abs(e.impact) >= 0.05 || e.kind === 'scandal' || e.kind.startsWith('earnings') || e.kind === 'circuit_halt' || e.kind === 'ipo'
+        : Math.abs(e.impact) >= 0.09 || e.kind === 'scandal',
     };
   }
 
   if (e.sector && (e.kind === 'sector_boom' || e.kind === 'supply_disruption')) {
     const t = pick(seed, SECTOR_TPL[e.kind], k);
-    const members = COMPANIES.filter((c) => c.sector === e.sector);
-    const v = { sector: SECTORS[e.sector as Sector].label, companies: members.map((m) => `${m.name} (${m.ticker})`).join(', ') };
-    return { ...base, label: 'confirmed', section: e.sector, headline: fill(t.h, v), dek: fill(t.d, v), body: t.b.map((b) => fill(b, v)), tickers: members.map((m) => m.ticker), major: true };
+    const tierRank = (x: string) => Object.keys(TIERS).indexOf(x);
+    const members = listedDefs(market).filter((c) => c.sector === e.sector).sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+    const named = members.slice(0, 4).map((m) => `${m.name} (${m.ticker})`).join(', ');
+    const v = { sector: SECTORS[e.sector as Sector].label, companies: members.length > 4 ? `${named} and ${members.length - 4} other listed companies` : named };
+    return { ...base, label: 'confirmed', section: e.sector, headline: fill(t.h, v), dek: fill(t.d, v), body: t.b.map((b) => fill(b, v)), tickers: members.slice(0, 8).map((m) => m.ticker), major: true };
+  }
+
+  if (e.kind === 'listing_wave') {
+    const count = Number(e.data?.count ?? 0);
+    const tickers = String(e.data?.tickers ?? '').split(',').filter(Boolean);
+    return {
+      ...base, label: 'notice', section: 'markets',
+      headline: `Jottonia Exchange welcomes ${count.toLocaleString('en-US')} new listings`,
+      dek: 'The biggest listing day in the Republic\'s history. Every sector, every size — from mega caps to penny stocks.',
+      body: [
+        `${count.toLocaleString('en-US')} companies began trading today at their listing prices, across all eleven sectors of the exchange.`,
+        'Smaller companies trade in thinner markets: expect wider spreads, more slippage and sharper moves. Larger companies report earnings weekly; smaller ones every four weeks.',
+        'Browse them all in Robin U → Markets. New listings have no price history before today.',
+      ],
+      tickers: tickers.slice(0, 8), major: true,
+    };
   }
 
   if (e.kind in MACRO_TPL) {
@@ -137,11 +163,14 @@ export function articleFor(
 
 /** Day-over-day movers from candle history. */
 export function dailyMovers(market: MarketState, config: EconomyConfig) {
-  return COMPANIES.map((c) => {
+  return listedDefs(market).map((c) => {
     const cm = market.companies[c.ticker];
-    const target = market.tick - config.ticksPerDay;
-    const ref = [...cm.candles].reverse().find((cd) => cd.tick <= target) ?? cm.candles[0];
-    const base = ref ? ref.c : cm.raw[0];
+    let base = cm.prevDayOpen;
+    if (base == null) {
+      const target = market.tick - config.ticksPerDay;
+      const ref = [...cm.candles].reverse().find((cd) => cd.tick <= target) ?? cm.candles[0];
+      base = ref ? ref.c : cm.raw[0];
+    }
     return { ticker: c.ticker, name: c.name, pct: base ? cm.price / base - 1 : 0 };
   }).sort((a, b) => b.pct - a.pct);
 }
@@ -150,7 +179,10 @@ function dailyBrief(e: MarketEvent, market: MarketState, config: EconomyConfig):
   const movers = dailyMovers(market, config);
   const top = movers.slice(0, 3);
   const bottom = movers.slice(-3).reverse();
-  const avg = movers.reduce((s, m) => s + m.pct, 0) / movers.length;
+  const jot = movers.filter((m) => JOT12.includes(m.ticker));
+  const avg = (jot.length ? jot : movers).reduce((s, m) => s + m.pct, 0) / Math.max(1, (jot.length ? jot : movers).length);
+  const broad = movers.reduce((s, m) => s + m.pct, 0) / Math.max(1, movers.length);
+  const advancers = movers.filter((m) => m.pct > 0).length;
   return {
     id: `art_${e.id}`, tick: e.tick, at: e.at, eventKind: 'daily_brief', label: 'brief', section: 'markets',
     headline: `Daily Market Brief: the Jot-12 ${avg >= 0 ? 'gains' : 'slips'} ${formatPct(Math.abs(avg), 1, false)}`,
@@ -158,6 +190,7 @@ function dailyBrief(e: MarketEvent, market: MarketState, config: EconomyConfig):
     body: [
       `Best performers over the last market day: ${top.map((m) => `${m.name} (${formatPct(m.pct, 1)})`).join('; ')}.`,
       `Laggards: ${bottom.map((m) => `${m.name} (${formatPct(m.pct, 1)})`).join('; ')}.`,
+      `Across all ${movers.length.toLocaleString('en-US')} listed companies the average move was ${formatPct(broad, 1)}, with ${advancers.toLocaleString('en-US')} advancing and ${(movers.length - advancers).toLocaleString('en-US')} declining.`,
       'Past performance is not a forecast. Even here.',
     ],
     tickers: [...top, ...bottom].map((m) => m.ticker),

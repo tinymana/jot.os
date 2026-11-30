@@ -1,5 +1,5 @@
 import type { EconomyConfig } from './config';
-import { COMPANIES, COMPANY_BY_TICKER, SECTORS, type CompanyDef, type Sector } from './companies';
+import { COMPANIES, COMPANY_BY_TICKER, SECTORS, UNIVERSE, type CompanyDef, type Sector } from './companies';
 import type { Minor } from './money';
 import { between, hash32, normal, pickIndex, STREAM, strKey, uniform } from './rng';
 import type { CompanyMarket, MarketEvent, MarketEventKind, MarketState, Regime } from './types';
@@ -34,9 +34,22 @@ function newCompanyMarket(c: CompanyDef, at: number): CompanyMarket {
   };
 }
 
-export function createMarket(startAt: number): MarketState {
+/** Companies currently listed in this market, in stable universe order. */
+export function listedDefs(market: MarketState): CompanyDef[] {
+  const n = Object.keys(market.companies).length;
+  if (listedCache.market === market && listedCache.n === n) return listedCache.defs;
+  const defs = UNIVERSE.filter((c) => market.companies[c.ticker]);
+  listedCache.market = market; listedCache.n = n; listedCache.defs = defs;
+  return defs;
+}
+const listedCache: { market: MarketState | null; n: number; defs: CompanyDef[] } = { market: null, n: -1, defs: [] };
+
+/** IPOs larger than this become a single "listing wave" story instead of one article each. */
+const IPO_WAVE = 6;
+
+export function createMarket(startAt: number, universeSize: number = COMPANIES.length): MarketState {
   const companies: Record<string, CompanyMarket> = {};
-  for (const c of COMPANIES) companies[c.ticker] = newCompanyMarket(c, startAt);
+  for (const c of UNIVERSE.slice(0, universeSize)) companies[c.ticker] = newCompanyMarket(c, startAt);
   return { tick: 0, lastTickAt: startAt, regime: 'calm', companies, pendingRumors: [] };
 }
 
@@ -44,12 +57,19 @@ export function createMarket(startAt: number): MarketState {
  * List any companies added to the universe since this market was created (an IPO at the reference price).
  * No history is invented: a new listing's chart starts at its IPO. Returns IPO events to publish as news.
  */
-export function ensureCompanies(market: MarketState): MarketEvent[] {
+export function ensureCompanies(market: MarketState, universeSize: number = COMPANIES.length): MarketEvent[] {
   const events: MarketEvent[] = [];
-  for (const c of COMPANIES) {
+  const added: CompanyDef[] = [];
+  for (const c of UNIVERSE.slice(0, universeSize)) {
     if (market.companies[c.ticker]) continue;
     market.companies[c.ticker] = newCompanyMarket(c, market.lastTickAt);
-    events.push({ id: `ipo_${c.ticker}`, tick: market.tick, at: market.lastTickAt, kind: 'ipo', ticker: c.ticker, impact: 0, data: { price: c.refPrice } });
+    added.push(c);
+  }
+  if (added.length > IPO_WAVE) {
+    events.push({ id: `ipo_wave_${market.tick}_${added.length}`, tick: market.tick, at: market.lastTickAt, kind: 'listing_wave', impact: 0,
+      data: { count: added.length, tickers: added.slice(0, 8).map((c) => c.ticker).join(',') } });
+  } else {
+    for (const c of added) events.push({ id: `ipo_${c.ticker}`, tick: market.tick, at: market.lastTickAt, kind: 'ipo', ticker: c.ticker, impact: 0, data: { price: c.refPrice } });
   }
   return events;
 }
@@ -102,16 +122,21 @@ export function applyOrderPressure(
 
 export function weekTicks(config: EconomyConfig) { return config.ticksPerDay * 7; }
 
-/** Published earnings calendar: each company reports once per market week. Outcome is private. */
+/** Ticks between a company's earnings reports (weekly for large caps, every 4 weeks for smaller ones). */
+export function earningsPeriodTicks(config: EconomyConfig, ticker: string): number {
+  return config.ticksPerDay * (COMPANY_BY_TICKER[ticker]?.earningsEveryDays ?? 7);
+}
+
+/** Published earnings calendar: each company reports once per earnings period. Outcome is private. */
 export function earningsTickFor(seed: number, config: EconomyConfig, ticker: string, week: number): number {
-  const wt = weekTicks(config);
+  const wt = earningsPeriodTicks(config, ticker);
   // avoid the very first/last hour of the week
   const offset = config.ticksPerDay / 24 + (hash32(seed, STREAM.earningsSchedule, week, strKey(ticker)) % (wt - config.ticksPerDay / 12));
   return week * wt + Math.floor(offset);
 }
 
 export function nextEarningsTick(seed: number, config: EconomyConfig, ticker: string, fromTick: number): number {
-  const wt = weekTicks(config);
+  const wt = earningsPeriodTicks(config, ticker);
   let week = Math.floor(fromTick / wt);
   for (let i = 0; i < 3; i++, week++) {
     const t = earningsTickFor(seed, config, ticker, week);
@@ -200,24 +225,28 @@ export function stepMarket(market: MarketState, seed: number, config: EconomyCon
   const retention = config.transientRetention;
   const pull = FUNDAMENTAL_PULL_PER_DAY / tpd;
 
-  for (const def of COMPANIES) {
+  for (const def of listedDefs(market)) {
     const cm = market.companies[def.ticker];
     const key = strKey(def.ticker);
     let permanent = 0;
     let transientJump = 0;
 
     // scheduled earnings
-    const week = Math.floor(tick / weekTicks(config));
-    if (earningsTickFor(seed, config, def.ticker, week) === tick) {
+    const period = Math.floor(tick / earningsPeriodTicks(config, def.ticker));
+    if (earningsTickFor(seed, config, def.ticker, period) === tick) {
       const surprise = normal(seed, STREAM.eventSize, tick, key, 11);
       const impact = Math.max(-0.15, Math.min(0.15, surprise * 0.045));
       const kind: MarketEventKind = impact > 0.012 ? 'earnings_beat' : impact < -0.012 ? 'earnings_miss' : 'earnings_inline';
       permanent += impact;
-      events.push({ id: eventId(tick, n++), tick, at, kind, ticker: def.ticker, impact, data: { surprise: Math.round(surprise * 100) / 100 } });
+      // Reported EPS: consensus is the last report; the surprise moves EPS (and the price) together.
+      const expected = cm.eps ?? def.fundamentals.eps;
+      const reported = Math.round(expected + Math.abs(expected) * (Math.exp(impact * 2.5) - 1));
+      cm.eps = reported;
+      events.push({ id: eventId(tick, n++), tick, at, kind, ticker: def.ticker, impact, data: { surprise: Math.round(surprise * 100) / 100, eps: reported, expected } });
     }
 
-    // unscheduled company events
-    if (uniform(seed, STREAM.event, tick, key) < config.companyEventsPerDay / tpd) {
+    // unscheduled company events (bigger companies make more news)
+    if (uniform(seed, STREAM.event, tick, key) < config.companyEventsPerDay * def.eventRate / tpd) {
       const kind = weighted(seed, COMPANY_EVENT_WEIGHTS, STREAM.eventKind, tick, key);
       const id = eventId(tick, n++);
       const r = (lo: number, hi: number) => between(seed, lo, hi, STREAM.eventSize, tick, key);
@@ -321,7 +350,7 @@ export function stepMarket(market: MarketState, seed: number, config: EconomyCon
     }
 
     if (dayRolled) {
-      cm.dayOpen = cm.price; cm.dayHigh = cm.price; cm.dayLow = cm.price; cm.dayVolume = 0;
+      cm.prevDayOpen = cm.dayOpen; cm.dayOpen = cm.price; cm.dayHigh = cm.price; cm.dayLow = cm.price; cm.dayVolume = 0;
     } else {
       cm.dayHigh = Math.max(cm.dayHigh, cm.price);
       cm.dayLow = Math.min(cm.dayLow, cm.price);

@@ -1,19 +1,9 @@
 import { penn, type Minor } from './money';
 
-export type Sector =
-  | 'technology' | 'energy' | 'automotive' | 'entertainment'
-  | 'finance' | 'consumer' | 'healthcare' | 'industrial';
+import { fundamentalsFor, generateUniverse, type Fundamentals, type Sector, type Tier } from './universe';
+import { strKey } from './rng';
 
-export const SECTORS: Record<Sector, { label: string; idx: number }> = {
-  technology: { label: 'Technology', idx: 0 },
-  energy: { label: 'Energy', idx: 1 },
-  automotive: { label: 'Automotive', idx: 2 },
-  entertainment: { label: 'Entertainment', idx: 3 },
-  finance: { label: 'Finance', idx: 4 },
-  consumer: { label: 'Consumer Goods', idx: 5 },
-  healthcare: { label: 'Healthcare', idx: 6 },
-  industrial: { label: 'Industrial', idx: 7 },
-};
+export { SECTORS, SECTOR_ORDER, TIERS, INDUSTRIES, LEGACY_SECTION, type Sector, type Tier, type Fundamentals } from './universe';
 
 export interface CompanyDef {
   /** Stable id; never reuse. */
@@ -42,13 +32,24 @@ export interface CompanyDef {
   color: string;
   /** Product nouns used by news templates. */
   products: string[];
+  /** Industry within the sector (e.g. "Banks"). */
+  industry: string;
+  tier: Tier;
+  /** Fundamentals at listing; EPS then moves with each earnings report. */
+  fundamentals: Fundamentals;
+  /** Multiplier on the unscheduled company-event rate (big companies make more news). */
+  eventRate: number;
+  /** Days between scheduled earnings reports. */
+  earningsEveryDays: number;
 }
+
+type HandMade = Omit<CompanyDef, 'industry' | 'tier' | 'fundamentals' | 'eventRate' | 'earningsEveryDays'>;
 
 /**
  * Vertical-slice universe: 12 original satirical companies.
  * Any resemblance to real tickers is coincidental — flagged for rights review.
  */
-export const COMPANIES: CompanyDef[] = [
+const HAND_MADE: HandMade[] = [
   {
     id: 'co_pxvt', ticker: 'PXVT', name: 'Pixelvault Systems', sector: 'technology',
     tagline: 'Storing your memories at slightly above room temperature.',
@@ -82,7 +83,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(18_000_000), color: '#3fbf9f', products: ['the Tidal Turbine Mk II', 'offshore wind farm "Big Breezy"', 'rooftop micro-mills'],
   },
   {
-    id: 'co_vrmf', ticker: 'VRMF', name: 'Vroomfield Motors', sector: 'automotive',
+    id: 'co_vrmf', ticker: 'VRMF', name: 'Vroomfield Motors', sector: 'consumer',
     tagline: 'Zero to sixty in a reasonable amount of time.',
     profile: 'Builds the Republic\'s favourite sedans and the controversial Vroomfield Hovercoupe. Recalls are a proud company tradition.',
     ceo: 'Dash Vroomfield III', founded: 1952, sharesOutstanding: 300_000_000,
@@ -90,7 +91,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(30_000_000), color: '#d94a4a', products: ['the Hovercoupe', 'the Family Tank SUV', 'the Electric Roadster'],
   },
   {
-    id: 'co_gltr', ticker: 'GLTR', name: 'Glitterbox Pictures', sector: 'entertainment',
+    id: 'co_gltr', ticker: 'GLTR', name: 'Glitterbox Pictures', sector: 'communication',
     tagline: 'Sequels to sequels since 1931.',
     profile: 'Hollywood-on-the-Bay film studio behind the "Capital Punishment" heist franchise and an alarming number of talking-animal musicals.',
     ceo: 'Starla Reels', founded: 1931, sharesOutstanding: 180_000_000,
@@ -114,7 +115,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(22_000_000), color: '#4a90a8', products: ['yacht cover', 'the Mansion Shield policy', 'catastrophe bonds'],
   },
   {
-    id: 'co_crum', ticker: 'CRUM', name: 'Crumbly Biscuit Co.', sector: 'consumer',
+    id: 'co_crum', ticker: 'CRUM', name: 'Crumbly Biscuit Co.', sector: 'staples',
     tagline: 'A Jottonian tradition, now 4% smaller.',
     profile: 'Makes the iconic Crumbly Gold biscuit and the Republic\'s most aggressively marketed breakfast cereal. Steady, sugary, defensive.',
     ceo: 'Hattie Crumb', founded: 1902, sharesOutstanding: 350_000_000,
@@ -122,7 +123,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(35_000_000), color: '#c98a4b', products: ['Crumbly Gold biscuits', 'Choco-Bomb cereal', 'a limited-edition caviar cookie'],
   },
   {
-    id: 'co_luxl', ticker: 'LUXL', name: 'Lux & Lather', sector: 'consumer',
+    id: 'co_luxl', ticker: 'LUXL', name: 'Lux & Lather', sector: 'staples',
     tagline: 'Smell like money.',
     profile: 'Luxury cosmetics and fragrance house. Its "Eau de Spenn" perfume reportedly smells like a freshly minted banknote.',
     ceo: 'Celeste Lather', founded: 1967, sharesOutstanding: 120_000_000,
@@ -163,7 +164,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(12_000_000), color: '#ff7ad9', products: ['the Tokamak Teapot', 'a pilot reactor', 'its first power contract'],
   },
   {
-    id: 'co_chfr', ticker: 'CHFR', name: 'Chauffeurbot Mobility', sector: 'automotive',
+    id: 'co_chfr', ticker: 'CHFR', name: 'Chauffeurbot Mobility', sector: 'consumer',
     tagline: 'Self-driving limousines. Self-tipping coming soon.',
     profile: 'Runs a fleet of autonomous stretch limos across Jottonia City. Riders praise the minibar; pedestrians praise the airbags.',
     ceo: 'Miles Ferrari-Nope', founded: 2016, sharesOutstanding: 190_000_000,
@@ -171,7 +172,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(15_000_000), color: '#2b2b2b', products: ['the RoboLimo', 'its airport shuttle', 'the Chauffeurbot app'],
   },
   {
-    id: 'co_yach', ticker: 'YACH', name: 'Marina Yachtworks', sector: 'automotive',
+    id: 'co_yach', ticker: 'YACH', name: 'Marina Yachtworks', sector: 'consumer',
     tagline: 'If you have to ask, buy two.',
     profile: 'Builds superyachts in the Gilded Gulf shipyards. Order books swell when the market booms and sink when it doesn\'t.',
     ceo: 'Captain Bligh Goldsworth', founded: 1958, sharesOutstanding: 90_000_000,
@@ -179,7 +180,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(18_000_000), color: '#1d6fa5', products: ['the 90-metre "Bull Run"', 'its submarine tender', 'a floating golf course'],
   },
   {
-    id: 'co_jplx', ticker: 'JPLX', name: 'Jottoplex Arenas', sector: 'entertainment',
+    id: 'co_jplx', ticker: 'JPLX', name: 'Jottoplex Arenas', sector: 'communication',
     tagline: 'Every seat a skybox.',
     profile: 'Owns the Republic\'s stadiums and the Golden Gladiators esports league. Ticket prices are a closely guarded state secret.',
     ceo: 'Roxy Megaphone', founded: 1977, sharesOutstanding: 140_000_000,
@@ -187,7 +188,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(17_000_000), color: '#f05a28', products: ['the Golden Gladiators finals', 'a new floating stadium', 'skybox memberships'],
   },
   {
-    id: 'co_sprk', ticker: 'SPRK', name: 'Sparkle Records', sector: 'entertainment',
+    id: 'co_sprk', ticker: 'SPRK', name: 'Sparkle Records', sector: 'communication',
     tagline: 'Hits. Mostly.',
     profile: 'Music label behind the chart-topping boy band The Dividends and the national anthem remix nobody requested.',
     ceo: 'Jazz Hands', founded: 1969, sharesOutstanding: 110_000_000,
@@ -203,7 +204,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(24_000_000), color: '#7a1f3d', products: ['its flagship fund', 'a hostile takeover', 'the members-only lounge'],
   },
   {
-    id: 'co_bubl', ticker: 'BUBL', name: 'Bubblesip Beverages', sector: 'consumer',
+    id: 'co_bubl', ticker: 'BUBL', name: 'Bubblesip Beverages', sector: 'staples',
     tagline: 'The fizz that built a Republic.',
     profile: 'Makes Goldfizz soda, Spenn Punch and a sparkling water so premium it comes with a certificate of authenticity.',
     ceo: 'Fanny Fizzwater', founded: 1911, sharesOutstanding: 420_000_000,
@@ -227,7 +228,7 @@ export const COMPANIES: CompanyDef[] = [
     liquidityDepth: penn(13_000_000), color: '#9be564', products: ['the Forever Serum', 'a longevity trial', 'cryo-suites'],
   },
   {
-    id: 'co_grsh', ticker: 'GRSH', name: 'Goldrush Mining Corp', sector: 'industrial',
+    id: 'co_grsh', ticker: 'GRSH', name: 'Goldrush Mining Corp', sector: 'materials',
     tagline: 'In Gold We Trust. In Goldrush, we dig.',
     profile: 'Mines the Republic\'s gold — and, according to rumour, the Moon. Tends to rally whenever gold makes headlines.',
     ceo: 'Nugget McGraw', founded: 1899, sharesOutstanding: 330_000_000,
@@ -244,6 +245,42 @@ export const COMPANIES: CompanyDef[] = [
   },
 ];
 
+const HAND_META: Record<string, [string, Tier]> = {
+  PXVT: ['IT Services', 'mega'], QUIL: ['Software', 'large'], SPIL: ['Oil & Gas', 'mega'], BRZW: ['Renewables', 'large'],
+  VRMF: ['Automobiles', 'large'], GLTR: ['Media & Entertainment', 'large'], GLDF: ['Banks', 'mega'], TRIN: ['Insurance', 'large'],
+  CRUM: ['Food & Beverage', 'large'], LUXL: ['Household & Personal Care', 'large'], PNCA: ['Pharmaceuticals', 'large'], CRNE: ['Construction & Engineering', 'large'],
+  HIVE: ['Machinery', 'mid'], FZZN: ['Nuclear & Fusion', 'mid'], CHFR: ['Automobiles', 'mid'], YACH: ['Leisure & Yachting', 'mid'],
+  JPLX: ['Media & Entertainment', 'mid'], SPRK: ['Media & Entertainment', 'mid'], VRCP: ['Asset Management', 'mid'], BUBL: ['Beverages', 'mid'],
+  GRIN: ['Health Care Providers', 'mid'], AGLS: ['Biotechnology', 'mid'], GRSH: ['Gold & Precious Metals', 'large'], LIFT: ['Machinery', 'mid'],
+};
+
+/** The 24 hand-written companies. The first 12 make up the Jot-12 index. */
+export const COMPANIES: CompanyDef[] = HAND_MADE.map((c) => {
+  const [industry, tier] = HAND_META[c.ticker];
+  return {
+    ...c, industry, tier,
+    fundamentals: (() => {
+      const f = fundamentalsFor(strKey(c.ticker), c.sector, tier, c.refPrice, c.sharesOutstanding);
+      // Dividend payers are profitable.
+      return c.dividendPerDay > 0 && f.eps < 0 ? { ...f, eps: -f.eps, netMargin: -f.netMargin } : f;
+    })(),
+    eventRate: 1, earningsEveryDays: 7,
+  };
+});
+
+export const JOT12: string[] = COMPANIES.slice(0, 12).map((c) => c.ticker);
+
+/** Maximum universe size. Listings are a prefix of this list (config.universeSize). */
+export const MAX_UNIVERSE = 2_000;
+
+/** The full listed-company universe: hand-made companies first, then generated ones (stable order). */
+export const UNIVERSE: CompanyDef[] = [
+  ...COMPANIES,
+  ...generateUniverse(MAX_UNIVERSE - COMPANIES.length, new Set(COMPANIES.map((c) => c.ticker)), new Set(COMPANIES.map((c) => c.name.toLowerCase()))),
+];
+
 export const COMPANY_BY_TICKER: Record<string, CompanyDef> = Object.fromEntries(
-  COMPANIES.map((c) => [c.ticker, c]),
+  UNIVERSE.map((c) => [c.ticker, c]),
 );
+
+export const UNIVERSE_INDEX: Record<string, number> = Object.fromEntries(UNIVERSE.map((c, i) => [c.ticker, i]));

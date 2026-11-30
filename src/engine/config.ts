@@ -4,7 +4,7 @@ import { penn, type Minor } from './money';
  * Every tunable economic number lives here, versioned. All values are PROPOSED
  * (see DECISIONS.md) and must not be treated as locked rules until approved.
  */
-export const ECONOMY_VERSION = '0.2.0';
+export const ECONOMY_VERSION = '0.3.0';
 
 export interface EconomyConfig {
   version: string;
@@ -19,6 +19,8 @@ export interface EconomyConfig {
   maxCandles: number;
   /** Raw tick closes kept for short-range charts. */
   rawHistory: number;
+  /** Listed companies: the first N of the universe (≤ MAX_UNIVERSE). The online Republic lists far more than the offline demo. */
+  universeSize: number;
 
   // ---- execution ----
   feeBps: number;
@@ -72,8 +74,9 @@ export const DEFAULT_CONFIG: EconomyConfig = {
   tickMs: 60_000,
   ticksPerDay: 1_440,
   candleTicks: 15,
-  maxCandles: 1_000,
+  maxCandles: 700,
   rawHistory: 240,
+  universeSize: 36,
 
   feeBps: 10,
   minFee: penn(1),

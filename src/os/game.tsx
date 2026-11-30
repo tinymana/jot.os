@@ -1,3 +1,4 @@
+import { JOT12 } from '../engine/companies';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   addPriceAlert, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, markArticleRead, placeOrder,
@@ -6,7 +7,7 @@ import {
   type PlayerSettings, type StoreResult,
 } from '../engine';
 import { rpc, supabase } from '../online/client';
-import { applyAllTime, applyAwards, applyLeaderboard, applyLeagues, applyMe, applySnapshot, emptyMirror, type Me, type Snapshot } from '../online/mirror';
+import { applyAllTime, applyAwards, applyHistory, applyLeaderboard, applyLeagues, applyMarket, applyMe, emptyMirror, type History, type Me, type MarketSnap } from '../online/mirror';
 
 export type Mode = 'local' | 'online';
 /** Why the mode was switched: open the sign-in form, or jump straight into the offline demo. */
@@ -36,6 +37,8 @@ export interface Actions {
   /** Local demo only. */
   setTickMs?(ms: number): void;
   forceEndSeason?(): void;
+  /** Online: load full chart history for a stock the citizen is looking at. */
+  track?(ticker: string): void;
 }
 
 export interface OnlineInfo {
@@ -207,15 +210,38 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
   const loadedTick = useRef(-1);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
+  // Full chart history is only downloaded for tickers the citizen tracks (Jot-12, holdings, watchlist, recently viewed).
+  const viewed = useRef<string[]>([]);
+  const historyLoaded = useRef(new Set<string>());
+  const trackedList = useCallback(() => {
+    const p = ref.current.player;
+    const list = [...JOT12, ...Object.keys(p?.positions ?? {}), ...(p?.watchlist ?? []), ...viewed.current];
+    return [...new Set(list)].filter((t) => ref.current.market.companies[t] || loadedTick.current < 0).slice(0, 60);
+  }, []);
+
+  const ensureHistory = useCallback(async () => {
+    const missing = trackedList().filter((t) => !historyLoaded.current.has(t) && ref.current.market.companies[t]).slice(0, 40);
+    if (!missing.length) return;
+    missing.forEach((t) => historyLoaded.current.add(t));
+    try {
+      applyHistory(ref.current, await rpc<History>('jotos_history', { p_tickers: missing }));
+      bump();
+    } catch { missing.forEach((t) => historyLoaded.current.delete(t)); }
+  }, [trackedList, bump]);
+
   const refreshSnapshot = useCallback(async () => {
-    const snap = await rpc<Snapshot>('jotos_snapshot', { p_since_tick: loadedTick.current });
+    const since = loadedTick.current;
+    const tickers = trackedList();
+    const snap = await rpc<MarketSnap>('jotos_market', { p_since_tick: since, p_tickers: tickers });
     if (!snap.ready) { setError('The Jottonia market is starting up. Try again in a minute.'); return false; }
-    const changed = snap.tick !== loadedTick.current;
-    applySnapshot(ref.current, snap);
-    loadedTick.current = snap.tick;
+    const changed = !snap.unchanged && snap.tick !== since;
+    applyMarket(ref.current, snap);
+    if (since < 0) tickers.forEach((t) => historyLoaded.current.add(t));
+    if (!snap.unchanged) loadedTick.current = snap.tick;
     bump();
+    ensureHistory().catch(() => {});
     return changed;
-  }, [bump]);
+  }, [bump, trackedList, ensureHistory]);
 
   const refreshMe = useCallback(async () => {
     const me = await rpc<Me>('jotos_me');
@@ -381,10 +407,15 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
       await supabase().auth.signOut();
       ref.current = emptyMirror();
       loadedTick.current = -1;
+      historyLoaded.current.clear();
       setReady(false);
       bump();
     },
-  }), [refreshMe, refreshBoard, refreshSnapshot, afterTrade, bump]);
+    track(ticker) {
+      if (!viewed.current.includes(ticker)) viewed.current = [ticker, ...viewed.current].slice(0, 20);
+      ensureHistory().catch(() => {});
+    },
+  }), [refreshMe, refreshBoard, refreshSnapshot, afterTrade, bump, ensureHistory]);
 
   const online = useMemo<OnlineInfo>(() => ({
     status, ready, profileMissing, email, isGuest, error,

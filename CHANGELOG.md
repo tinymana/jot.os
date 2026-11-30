@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0] — 2026-11-30 — 1,000 companies, 11 sectors
+### Added
+- **The Jottonia Exchange lists 1,000 companies online** (36 in the offline demo), generated deterministically from a 2,000-company universe: 11 real-world-style sectors, ~50 industries, five size tiers from mega caps to penny stocks.
+- **Fundamentals** on every stock: P/E, EPS (updated by each earnings report), revenue, net margin, debt/equity, earnings cadence. Earnings stories quote reported vs expected EPS.
+- **Robin U → Markets screener:** search, sector chips, size and industry filters, sort by market cap, gainers, losers, P/E, dividend or name; sector index cards on the portfolio screen.
+- **Times "Wire"** for minor small-company news; sector-wide stories name the biggest companies; one "listing wave" story when many companies list at once; daily brief reports Jot-12 plus market breadth.
+### Changed
+- Economy 0.3.0: hand-made companies moved onto the 11 sectors (e.g. cars → Consumer Discretionary, studios → Communication Services, gold mining → Materials). Loss-making companies pay no dividend.
+- Online feed `jotos_market` sends compact quotes for every company and chart history only for tracked stocks (Jot-12, holdings, watchlist, viewed) via `jotos_history`; the server world row is trimmed for scale.
+
 ## [0.6.0] — 2026-11-30 — Monthly rounds
 - **Rounds are now monthly** (A-015): reset at 00:00 on the 1st, Los Angeles time; the current round runs to 1 Jan 2027 as the *December 2026* round. Copy changed week → round throughout (Rich List, recap, widget, onboarding, settings, Bank, achievements, site).
 - **Top 100 All-Time BallerJottonians**: new Rich List tab; server RPC `jotos_all_time` sums Ꞩ gained/lost across archived rounds + live round.

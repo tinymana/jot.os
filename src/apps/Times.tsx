@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { COMPANY_BY_TICKER, dayChange, formatPenn, SECTORS, type NewsArticle } from '../engine';
+import { COMPANY_BY_TICKER, dayChange, formatPenn, LEGACY_SECTION, SECTORS, type NewsArticle } from '../engine';
 import { useGame } from '../os/game';
 import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
@@ -16,7 +16,7 @@ const LABEL: Record<NewsArticle['label'], { text: string; cls: string }> = {
   denied: { text: 'DENIAL', cls: 'denied' }, brief: { text: 'MARKET BRIEF', cls: 'brief' }, notice: { text: 'EXCHANGE NOTICE', cls: 'notice' },
 };
 
-type Section = 'all' | 'markets' | 'economy' | keyof typeof SECTORS;
+type Section = 'all' | 'wire' | 'markets' | 'economy' | keyof typeof SECTORS;
 
 export default function Times({ sub }: AppProps) {
   const [view, id] = sub;
@@ -45,11 +45,14 @@ function Front() {
   const nav = useNav();
   const [sec, setSec] = useState<Section>('all');
   const read = new Set(state.player?.readArticles ?? []);
-  const list = state.news.filter((a) => sec === 'all' || a.section === sec).slice(0, 60);
+  // Top: everything except minor small-company stories, which go to the Wire.
+  const isWire = (a: NewsArticle) => !a.major && a.tickers.length === 1 && ['small', 'micro', 'mid'].includes(COMPANY_BY_TICKER[a.tickers[0]]?.tier ?? '');
+  const sectionOf = (a: NewsArticle) => LEGACY_SECTION[a.section] ?? a.section;
+  const list = state.news.filter((a) => sec === 'all' ? !isWire(a) : sec === 'wire' ? isWire(a) : sectionOf(a) === sec).slice(0, 60);
   const [lead, ...rest] = list;
   const sections: { v: Section; l: string }[] = [
-    { v: 'all', l: 'Top' }, { v: 'markets', l: 'Markets' }, { v: 'economy', l: 'Economy' },
-    ...Object.entries(SECTORS).map(([k, s]) => ({ v: k as Section, l: s.label })),
+    { v: 'all', l: 'Top' }, { v: 'markets', l: 'Markets' }, { v: 'economy', l: 'Economy' }, { v: 'wire', l: 'Wire' },
+    ...Object.entries(SECTORS).map(([k, s]) => ({ v: k as Section, l: s.short })),
   ];
   return (
     <>

@@ -1,4 +1,4 @@
-import { COMPANIES, dayChange, formatPenn, playerNetWorth } from '../engine';
+import { COMPANIES, JOT12, dayChange, formatPenn, playerNetWorth } from '../engine';
 import { Change } from '../ui/common';
 import { PennEmblem } from '../ui/Icons';
 import { useGame } from './game';
@@ -40,7 +40,7 @@ export function TapePanel() {
       <h3>Jot-12 Tape</h3>
       <p className="note" style={{ marginTop: 0 }}>{state.market.lastTickAt ? `Last tick ${new Date(state.market.lastTickAt).toLocaleTimeString()} · every ${Math.round(state.config.tickMs / 1000)}s` : 'Waiting for the market…'}</p>
       <div className="tape">
-        {COMPANIES.filter((c) => state.market.companies[c.ticker]).map((c) => {
+        {COMPANIES.filter((c) => JOT12.includes(c.ticker) && state.market.companies[c.ticker]).map((c) => {
           const ch = dayChange(state.market, c.ticker);
           return (
             <button key={c.ticker} onClick={() => nav.go(`/app/robinu/stock/${c.ticker}`)} style={{ display: 'contents', cursor: 'pointer', color: 'inherit', background: 'none', border: 0 }} aria-label={`${c.name}, open in Robin U`}>

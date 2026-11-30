@@ -1,7 +1,7 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
-  COMPANIES, COMPANY_BY_TICKER, dayChange, formatPenn, formatPct, nextEarningsTick, ORDER_ERROR_TEXT,
-  playerNetWorth, previewOrder, SECTORS, type Execution, type Side,
+  COMPANY_BY_TICKER, dayChange, formatPenn, formatPct, listedDefs, nextEarningsTick, ORDER_ERROR_TEXT,
+  playerNetWorth, previewOrder, SECTOR_ORDER, SECTORS, TIERS, type CompanyDef, type Execution, type Sector, type Side, type Tier,
 } from '../engine';
 import { idemKey, useGame } from '../os/game';
 import { useNav } from '../os/nav';
@@ -23,7 +23,8 @@ export default function RobinU({ sub }: AppProps) {
     <div className="app-scroll" style={robinTheme}>
       {view === 'stock' && arg && COMPANY_BY_TICKER[arg] && state.market.companies[arg] ? <StockDetail ticker={arg} />
         : view === 'activity' ? <Activity />
-          : <Portfolio />}
+          : view === 'markets' ? <Markets initialSector={(arg as Sector) in SECTORS ? (arg as Sector) : 'all'} />
+            : <Portfolio />}
     </div>
   );
 }
@@ -38,9 +39,9 @@ function Portfolio() {
   const todayPnl = positions.reduce((s, pos) => s + pos.qty * dayChange(state.market, pos.ticker).abs, 0);
   const points: Point[] = p.equityHistory.length > 1 ? p.equityHistory : [];
   // Only companies actually listed in this market (online, the server lists new companies via IPO).
-  const listed = COMPANIES.filter((c) => state.market.companies[c.ticker]);
-  const movers = useMemo(() => listed.map((c) => ({ c, ch: dayChange(state.market, c.ticker).pct })).sort((a, b) => b.ch - a.ch), [state.market.tick]); // eslint-disable-line
-  const results = listed.filter((c) => !q || `${c.ticker} ${c.name} ${SECTORS[c.sector].label}`.toLowerCase().includes(q.toLowerCase()));
+  const listed = listedDefs(state.market);
+  const movers = useMemo(() => listed.filter((c) => c.tier === 'mega' || c.tier === 'large').map((c) => ({ c, ch: dayChange(state.market, c.ticker).pct })).sort((a, b) => b.ch - a.ch), [state.market.tick, listed.length]); // eslint-disable-line
+  const results = q ? searchListings(listed, q).slice(0, 25) : [];
   const stale = now - state.market.lastTickAt > state.config.tickMs * 3;
 
   return (
@@ -112,33 +113,161 @@ function Portfolio() {
       </div>
 
       <div className="section">
-        <h2 className="section-title">Jottonia Exchange · all listings</h2>
+        <h2 className="section-title">Jottonia Exchange · {listed.length.toLocaleString()} listings</h2>
         <label className="sr-only" htmlFor="stock-search">Search stocks</label>
         <div style={{ position: 'relative', marginBottom: 6 }}>
           <Icon name="search" size={18} style={{ position: 'absolute', left: 12, top: 14, opacity: 0.6 }} />
-          <input id="stock-search" className="input" style={{ paddingLeft: 38 }} placeholder="Search ticker, company or sector" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input id="stock-search" className="input" style={{ paddingLeft: 38 }} placeholder="Search ticker, company, industry or sector" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <ul className="list">{results.map((c) => <StockRow key={c.ticker} ticker={c.ticker} />)}</ul>
-        {results.length === 0 && <div className="empty">No listings match &ldquo;{q}&rdquo;.</div>}
+        {q ? (
+          <>
+            <ul className="list">{results.map((c) => <StockRow key={c.ticker} ticker={c.ticker} />)}</ul>
+            {results.length === 0 && <div className="empty">No listings match &ldquo;{q}&rdquo;.</div>}
+          </>
+        ) : <SectorGrid />}
+        <button className="btn secondary" style={{ width: '100%', marginTop: 10 }} onClick={() => nav.go('/app/robinu/markets')}>Browse all listings</button>
       </div>
       <p className="note" style={{ padding: '0 18px' }}>Robin U is a fictional brokerage in a game. Spenn has no real-world value; nothing here is investment advice.</p>
     </>
   );
 }
 
-function StockRow({ ticker }: { ticker: string }) {
+function searchListings(listed: CompanyDef[], q: string): CompanyDef[] {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return listed;
+  const exact = listed.filter((c) => c.ticker.toLowerCase() === needle);
+  const rest = listed.filter((c) => c.ticker.toLowerCase() !== needle
+    && `${c.ticker} ${c.name} ${c.industry} ${SECTORS[c.sector].label}`.toLowerCase().includes(needle));
+  return [...exact, ...rest];
+}
+
+/** Equal-weighted day change of each sector (a simple sector index). */
+function useSectorStats() {
+  const { state } = useGame();
+  return useMemo(() => {
+    const acc = new Map<Sector, { n: number; sum: number; up: number }>();
+    for (const c of listedDefs(state.market)) {
+      const ch = dayChange(state.market, c.ticker).pct;
+      const a = acc.get(c.sector) ?? { n: 0, sum: 0, up: 0 };
+      a.n++; a.sum += ch; if (ch > 0) a.up++;
+      acc.set(c.sector, a);
+    }
+    return SECTOR_ORDER.filter((s) => acc.has(s)).map((s) => { const a = acc.get(s)!; return { sector: s, n: a.n, avg: a.sum / a.n, up: a.up }; });
+  }, [state.market.tick, Object.keys(state.market.companies).length]); // eslint-disable-line
+}
+
+function SectorGrid() {
+  const nav = useNav();
+  const stats = useSectorStats();
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }} aria-label="Sector indices, equal-weighted change today">
+      {stats.map((st) => (
+        <button key={st.sector} className="card" style={{ textAlign: 'left', cursor: 'pointer', color: 'inherit', padding: '10px 12px' }}
+          onClick={() => nav.go(`/app/robinu/markets/${st.sector}`)}
+          aria-label={`${SECTORS[st.sector].label}: ${st.n} companies, ${formatPct(st.avg)} today`}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+            <strong style={{ fontSize: '0.92em' }}><span aria-hidden="true" style={{ color: SECTORS[st.sector].color }}>● </span>{SECTORS[st.sector].short}</strong>
+            <Change pct={st.avg} />
+          </div>
+          <div className="note">{st.n.toLocaleString()} companies · {st.up} up</div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type SortKey = 'cap' | 'gainers' | 'losers' | 'pe' | 'dividend' | 'name';
+const PAGE = 40;
+
+function Markets({ initialSector }: { initialSector: Sector | 'all' }) {
+  const { state } = useGame();
+  const [sector, setSector] = useState<Sector | 'all'>(initialSector);
+  const [tier, setTier] = useState<Tier | 'all'>('all');
+  const [industry, setIndustry] = useState('all');
+  const [sort, setSort] = useState<SortKey>('cap');
+  const [q, setQ] = useState('');
+  const [shown, setShown] = useState(PAGE);
+  const listed = listedDefs(state.market);
+  const industries = useMemo(() => [...new Set(listed.filter((c) => sector === 'all' || c.sector === sector).map((c) => c.industry))].sort(), [sector, listed.length]); // eslint-disable-line
+  const rows = useMemo(() => {
+    const m = state.market;
+    const base = searchListings(listed, q).filter((c) => (sector === 'all' || c.sector === sector) && (tier === 'all' || c.tier === tier) && (industry === 'all' || c.industry === industry));
+    const cap = (c: CompanyDef) => m.companies[c.ticker].price * c.sharesOutstanding;
+    const pe = (c: CompanyDef) => { const eps = m.companies[c.ticker].eps ?? c.fundamentals.eps; return eps > 0 ? m.companies[c.ticker].price / eps : Infinity; };
+    const ch = (c: CompanyDef) => dayChange(m, c.ticker).pct;
+    const sorted = [...base];
+    switch (sort) {
+      case 'cap': sorted.sort((a, b) => cap(b) - cap(a)); break;
+      case 'gainers': sorted.sort((a, b) => ch(b) - ch(a)); break;
+      case 'losers': sorted.sort((a, b) => ch(a) - ch(b)); break;
+      case 'pe': sorted.sort((a, b) => pe(a) - pe(b)); break;
+      case 'dividend': sorted.sort((a, b) => b.dividendPerDay - a.dividendPerDay); break;
+      case 'name': sorted.sort((a, b) => a.name.localeCompare(b.name)); break;
+    }
+    return sorted;
+  }, [state.market.tick, listed.length, sector, tier, industry, sort, q]); // eslint-disable-line
+
+  return (
+    <>
+      <AppHeader back title="Markets" />
+      <div className="section" style={{ marginTop: 0 }}>
+        <label className="sr-only" htmlFor="screener-search">Search listings</label>
+        <input id="screener-search" className="input" placeholder={`Search ${listed.length.toLocaleString()} listings`} value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} />
+        <div className="chips" role="tablist" aria-label="Sector" style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '10px 0 4px' }}>
+          {(['all', ...SECTOR_ORDER] as const).map((sct) => (
+            <button key={sct} role="tab" className="chip" aria-selected={sector === sct} onClick={() => { setSector(sct); setIndustry('all'); setShown(PAGE); }}>
+              {sct === 'all' ? 'All sectors' : SECTORS[sct].short}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 6 }}>
+          <label className="note">Size
+            <select className="input" value={tier} onChange={(e) => { setTier(e.target.value as Tier | 'all'); setShown(PAGE); }}>
+              <option value="all">All sizes</option>
+              {(Object.keys(TIERS) as Tier[]).map((t) => <option key={t} value={t}>{TIERS[t].label}</option>)}
+            </select>
+          </label>
+          <label className="note">Industry
+            <select className="input" value={industry} onChange={(e) => { setIndustry(e.target.value); setShown(PAGE); }}>
+              <option value="all">All</option>
+              {industries.map((i) => <option key={i} value={i}>{i}</option>)}
+            </select>
+          </label>
+          <label className="note">Sort by
+            <select className="input" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+              <option value="cap">Market cap</option>
+              <option value="gainers">Top gainers</option>
+              <option value="losers">Top losers</option>
+              <option value="pe">Lowest P/E</option>
+              <option value="dividend">Dividend</option>
+              <option value="name">Name</option>
+            </select>
+          </label>
+        </div>
+        <div className="note" style={{ marginTop: 8 }} aria-live="polite">{rows.length.toLocaleString()} {rows.length === 1 ? 'company' : 'companies'}</div>
+      </div>
+      <div className="section" style={{ marginTop: 0 }}>
+        <ul className="list">{rows.slice(0, shown).map((c) => <StockRow key={c.ticker} ticker={c.ticker} detail />)}</ul>
+        {rows.length === 0 && <div className="empty">No listings match these filters.</div>}
+        {rows.length > shown && <button className="btn secondary" style={{ width: '100%', marginTop: 10 }} onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</button>}
+      </div>
+    </>
+  );
+}
+
+function StockRow({ ticker, detail }: { ticker: string; detail?: boolean }) {
   const { state } = useGame();
   const nav = useNav();
   const c = COMPANY_BY_TICKER[ticker];
   const cm = state.market.companies[ticker];
   if (!c || !cm) return null;
   const ch = dayChange(state.market, ticker);
-  const spark = cm.raw.slice(-60).map((v, i) => ({ t: i, v }));
+  const spark = cm.raw.length > 1 ? cm.raw.slice(-60).map((v, i) => ({ t: i, v })) : [];
   return (
     <li>
       <button className="row" onClick={() => nav.go(`/app/robinu/stock/${ticker}`)} aria-label={`${c.name}, ${formatPenn(cm.price)}, ${formatPct(ch.pct)} today`}>
         <CompanyBadge ticker={c.ticker} color={c.color} size={36} />
-        <span className="grow"><span className="t1" style={{ display: 'block' }}>{c.ticker}</span><span className="t2" style={{ display: 'block' }}>{c.name}</span></span>
+        <span className="grow" style={{ minWidth: 0 }}><span className="t1" style={{ display: 'block' }}>{c.ticker}</span><span className="t2" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{detail ? `${c.name} · ${c.industry}` : c.name}</span></span>
         <span style={{ width: 64 }} aria-hidden="true"><LineChart points={spark} label="" height={28} compact baseline={cm.dayOpen} /></span>
         <span style={{ textAlign: 'right', minWidth: 84 }}><Money v={cm.price} /><br /><Change pct={ch.pct} className="t2" /></span>
       </button>
@@ -163,6 +292,7 @@ function StockDetail({ ticker }: { ticker: string }) {
   const halted = state.market.tick < cm.haltedUntilTick;
   const stale = now - state.market.lastTickAt > state.config.tickMs * 3;
   const watching = p.watchlist.includes(ticker);
+  useEffect(() => { actions.track?.(ticker); }, [ticker]); // eslint-disable-line
 
   const points: Point[] = useMemo(() => {
     const tpd = state.config.ticksPerDay;
@@ -176,6 +306,9 @@ function StockDetail({ ticker }: { ticker: string }) {
   const earningsAt = state.market.lastTickAt + (earningsTick - state.market.tick) * state.config.tickMs;
   const related = state.news.filter((a) => a.tickers.includes(ticker)).slice(0, 5);
   const marketCap = cm.price * c.sharesOutstanding;
+  const eps = cm.eps ?? c.fundamentals.eps;
+  const epsRatio = c.fundamentals.eps ? eps / c.fundamentals.eps : 1;
+  const revenue = Math.round(c.fundamentals.revenue * (epsRatio > 0 ? Math.sqrt(epsRatio) : 1));
 
   return (
     <>
@@ -185,7 +318,7 @@ function StockDetail({ ticker }: { ticker: string }) {
           <button className="btn small secondary" aria-pressed={watching} onClick={() => actions.toggleWatch(ticker)}>{watching ? '★ Watching' : '☆ Watch'}</button>
         </div>} />
       <div className="section" style={{ marginTop: 0 }}>
-        <div className="note">{c.name} · {SECTORS[c.sector].label}</div>
+        <div className="note">{c.name} · {SECTORS[c.sector].label} · {c.industry} · {TIERS[c.tier].label}</div>
         <div style={{ fontSize: '2.2em', fontWeight: 800 }} className="num">{formatPenn(cm.price)}</div>
         <Change pct={ch.pct} abs={ch.abs} /> <span className="note">today</span>
         <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
@@ -223,6 +356,19 @@ function StockDetail({ ticker }: { ticker: string }) {
           <div><dt>Volatility</dt><dd>{c.volPerDay >= 0.03 ? 'High' : c.volPerDay >= 0.02 ? 'Medium' : 'Low'}</dd></div>
           <div><dt>Next earnings</dt><dd>{new Date(earningsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</dd></div>
         </dl>
+      </div>
+
+      <div className="section">
+        <h2 className="section-title">Fundamentals</h2>
+        <dl className="card kv" style={{ margin: 0 }}>
+          <div><dt>P/E ratio</dt><dd className="num">{eps > 0 ? (cm.price / eps).toFixed(1) : 'n/m (loss)'}</dd></div>
+          <div><dt>EPS (annual)</dt><dd><Money v={eps} /></dd></div>
+          <div><dt>Revenue (annual)</dt><dd><Money v={revenue} compact /></dd></div>
+          <div><dt>Net margin</dt><dd className="num">{formatPct(eps < 0 ? -Math.abs(c.fundamentals.netMargin) : Math.abs(c.fundamentals.netMargin), 1, false)}</dd></div>
+          <div><dt>Debt / equity</dt><dd className="num">{c.fundamentals.debtToEquity.toFixed(2)}</dd></div>
+          <div><dt>Earnings reports</dt><dd>{c.earningsEveryDays === 7 ? 'Weekly' : `Every ${c.earningsEveryDays / 7} weeks`}</dd></div>
+        </dl>
+        <div className="note" style={{ marginTop: 6 }}>EPS updates with each earnings report. Fictional figures for a fictional company.</div>
       </div>
 
       <div className="section">

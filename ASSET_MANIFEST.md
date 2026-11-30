@@ -19,7 +19,7 @@ Every asset, its origin and rights status. **Nothing here is cleared for commerc
 | `src/ui/Avatar.tsx` | Emblem avatars | Original | Placeholder |
 | CSS wallpapers (`wall-*`) | Gold Coast, Navy Vault, Mint, Midnight, Bullion | Original CSS gradients | Original |
 | Fonts | Cinzel, Playfair Display, Inter; Noto Sans/Serif subset for the Ꞩ glyph only | Google Fonts (SIL Open Font License) | OK to use; loaded from fonts.googleapis.com (consider self-hosting for privacy) |
-| Company names, tickers, CEOs, products | 12 satirical companies | Original writing | Check for accidental overlap with real tickers before launch |
+| Company names, tickers, CEOs, products | 24 hand-written companies + 1,976 generated from original word pools (`src/engine/universe.ts`) | Original writing / deterministic generator | Real-company-sounding prefixes removed; 3–4 letter tickers inevitably overlap real ones — check before public launch |
 | Catalog items | 20 goods | Original writing | Original |
 
 > Note: supplied art (Neon/Orbit/Emerald splashes, panorama, title concept) still shows the old laurel "P" mark painted in; replace when convenient.

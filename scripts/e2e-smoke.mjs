@@ -197,8 +197,13 @@ try {
     await dp.getByRole('button', { name: 'Enter Jottonia' }).click();
     await dp.getByRole('complementary', { name: 'Market tape' }).waitFor();
     await dp.goto(`${BASE}play/#/app/robinu/stock/PXVT`);
-    await dp.getByText('Pixelvault Systems · Technology').waitFor();
+    await dp.getByText(/Pixelvault Systems · Information Technology · IT Services · Mega cap/).waitFor();
+    await dp.getByRole('heading', { name: 'Fundamentals' }).waitFor();
     await dp.screenshot({ path: `${OUT}/20-desktop-stock.png` });
+    await dp.goto(`${BASE}play/#/app/robinu/markets/utilities`);
+    await dp.getByText(/\d+ compan(y|ies)/).first().waitFor();
+    await dp.locator('.phone').getByLabel('Sort by').selectOption('gainers');
+    await dp.screenshot({ path: `${OUT}/21-desktop-markets.png` });
   });
   await step('website renders with dev notes and play link', async () => {
     await dp.goto(BASE);
