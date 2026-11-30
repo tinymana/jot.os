@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.2] — 2026-11-30
+### Added
+- **Play as guest** (online, no email): anonymous Supabase account; guests can attach an email later in Citizen ID to keep their citizen. Works once "Allow anonymous sign-ins" is enabled in Supabase.
+- Friendly messages for the sign-in email rate limit and for disabled guest play; sign-out warns guests without an email.
+
 ## [0.3.1] — 2026-11-30
 ### Changed
 - Supplied harbour art is now the **lock screen** (default start screen, live clock + date) and the **title-screen background**.

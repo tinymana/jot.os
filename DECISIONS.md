@@ -56,6 +56,8 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | C-001 | Use the supplied lock screen as the start screen instead of the Neon splash | Swipe-up lock screen, default; supplied art slot at `src/assets/lockscreen.*` |
 | C-002 | Let players put their own picture as the phone background | Device-local photo wallpaper in Citizen ID (not uploaded; no moderation needed) |
 
+| C-003 | Friend hit "email rate limit exceeded" on sign-in | Guest play (anonymous auth, upgradeable to email); recommend custom SMTP for scale |
+
 ## Rejected
 | ID | Decision | Why |
 |---|---|---|

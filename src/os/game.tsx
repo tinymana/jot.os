@@ -43,8 +43,13 @@ export interface OnlineInfo {
   ready: boolean;
   profileMissing: boolean;
   email?: string;
+  /** Signed in as a guest (anonymous account, no email yet). */
+  isGuest: boolean;
   error?: string;
   sendLink(email: string): Promise<{ ok: boolean; message: string }>;
+  signInGuest(): Promise<{ ok: boolean; message: string }>;
+  /** Attach an email to a guest account so it can be recovered on any device. */
+  addEmail(email: string): Promise<{ ok: boolean; message: string }>;
 }
 
 interface GameCtx {
@@ -176,6 +181,15 @@ function LocalProvider({ children, switchMode, intent }: { children: ReactNode; 
 }
 
 // ---------------------------------------------------------------- online (Phase 2)
+function friendlyAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes('rate limit') || m.includes('too many')) return 'Too many sign-in emails were sent recently (the Republic’s mail room is limited). Try “Play as guest” instead, or wait a little and try again.';
+  if (m.includes('anonymous') && m.includes('disabled')) return 'Guest play isn’t switched on yet. Sign in with email instead, or ask the game’s owner to enable guest accounts.';
+  if (m.includes('already') && m.includes('registered')) return 'That email already belongs to another citizen. Sign out and sign in with it instead.';
+  return message;
+}
+
+// ---------------------------------------------------------------- online (Phase 2)
 const SNAPSHOT_MS = 5_000;
 const ME_MS = 20_000;
 const BOARD_MS = 30_000;
@@ -188,6 +202,7 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
   const [ready, setReady] = useState(false);
   const [profileMissing, setProfileMissing] = useState(false);
   const [email, setEmail] = useState<string | undefined>();
+  const [isGuest, setIsGuest] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const loadedTick = useRef(-1);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
@@ -233,11 +248,13 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
     sb.auth.getSession().then(({ data }) => {
       if (!alive) return;
       setStatus(data.session ? 'signedIn' : 'signedOut');
-      setEmail(data.session?.user.email ?? undefined);
+      setEmail(data.session?.user.email || undefined);
+      setIsGuest(!!data.session?.user.is_anonymous);
     });
     const { data: sub } = sb.auth.onAuthStateChange((_ev, session) => {
       setStatus(session ? 'signedIn' : 'signedOut');
-      setEmail(session?.user.email ?? undefined);
+      setEmail(session?.user.email || undefined);
+      setIsGuest(!!session?.user.is_anonymous);
       if (session && window.location.search.includes('code=')) {
         window.history.replaceState(null, '', window.location.pathname + window.location.hash);
       }
@@ -367,14 +384,25 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
   }), [refreshMe, refreshBoard, refreshSnapshot, afterTrade, bump]);
 
   const online = useMemo<OnlineInfo>(() => ({
-    status, ready, profileMissing, email, error,
+    status, ready, profileMissing, email, isGuest, error,
     async sendLink(addr: string) {
       const redirect = `${window.location.origin}${window.location.pathname}`;
       const { error: err } = await supabase().auth.signInWithOtp({ email: addr.trim(), options: { emailRedirectTo: redirect, shouldCreateUser: true } });
-      if (err) return { ok: false, message: err.message };
+      if (err) return { ok: false, message: friendlyAuthError(err.message) };
       return { ok: true, message: `Check ${addr.trim()} for your sign-in link. Open it on this device.` };
     },
-  }), [status, ready, profileMissing, email, error]);
+    async signInGuest() {
+      const { error: err } = await supabase().auth.signInAnonymously();
+      if (err) return { ok: false, message: friendlyAuthError(err.message) };
+      return { ok: true, message: 'Welcome, guest!' };
+    },
+    async addEmail(addr: string) {
+      const redirect = `${window.location.origin}${window.location.pathname}`;
+      const { error: err } = await supabase().auth.updateUser({ email: addr.trim() }, { emailRedirectTo: redirect });
+      if (err) return { ok: false, message: friendlyAuthError(err.message) };
+      return { ok: true, message: `Check ${addr.trim()} and tap the confirmation link. After that you can sign in with this email on any device.` };
+    },
+  }), [status, ready, profileMissing, email, isGuest, error]);
 
   const offset = ref.current.remote?.serverOffsetMs ?? 0;
   const value = useMemo<GameCtx>(() => ({

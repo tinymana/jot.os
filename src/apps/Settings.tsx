@@ -147,7 +147,8 @@ export default function Settings(_: AppProps) {
       <div className="section">
         <h2 className="section-title">Account</h2>
         <div className="card">
-          <p style={{ marginTop: 0 }}>Signed in{online?.email ? <> as <strong>{online.email}</strong></> : null}. You&rsquo;re playing in the <strong>online season</strong> — one shared market with real citizens, run by the Republic&rsquo;s servers.</p>
+          <p style={{ marginTop: 0 }}>{online?.isGuest && !online.email ? <>Playing as a <strong>guest</strong></> : <>Signed in{online?.email ? <> as <strong>{online.email}</strong></> : null}</>}. You&rsquo;re in the <strong>online season</strong> — one shared market with real citizens, run by the Republic&rsquo;s servers.</p>
+          {online?.isGuest && !online.email && <GuestEmail />}
           <p className="note">Economy {ECONOMY_VERSION} · Starting grant {formatPenn(state.config.startingCash, { whole: true })} · Market tick every {Math.round(state.config.tickMs / 1000)}s</p>
           <button className="btn secondary" onClick={() => setConfirm('reset')}>Sign out</button>
         </div>
@@ -173,7 +174,7 @@ export default function Settings(_: AppProps) {
         <Sheet onClose={() => setConfirm(null)} label="Confirm">
           <h2 style={{ marginTop: 0 }}>{confirm === 'reset' ? (mode === 'online' ? 'Sign out?' : 'Erase everything?') : 'End this week now?'}</h2>
           <p className="note">{confirm === 'reset'
-            ? (mode === 'online' ? 'Your citizen and portfolio stay safe on the server. Sign back in any time with your email.' : 'This deletes your citizen, history and the local market from this browser. It cannot be undone.')
+            ? (mode === 'online' ? (online?.isGuest && !online.email ? 'You’re playing as a guest without an email. If you sign out, this citizen can’t be recovered — add your email first to keep it.' : 'Your citizen and portfolio stay safe on the server. Sign back in any time with your email.') : 'This deletes your citizen, history and the local market from this browser. It cannot be undone.')
             : 'Demo only: closes the current season immediately, archives your results and starts a fresh week with equal capital. The next week still ends at the real Sunday cutoff.'}</p>
           <button className={`btn ${confirm === 'reset' ? 'danger' : ''}`} onClick={() => {
             if (confirm === 'reset') { actions.reset(); window.location.hash = '/'; } else actions.forceEndSeason?.();
@@ -183,6 +184,32 @@ export default function Settings(_: AppProps) {
         </Sheet>
       )}
     </div>
+  );
+}
+
+function GuestEmail() {
+  const { online } = useGame();
+  const [addr, setAddr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr.trim());
+  return (
+    <form style={{ margin: '4px 0 12px' }} onSubmit={async (e) => {
+      e.preventDefault();
+      if (!valid || !online) return;
+      setBusy(true);
+      const r = await online.addEmail(addr);
+      setBusy(false);
+      setMsg({ ok: r.ok, text: r.message });
+    }}>
+      <p className="note" style={{ marginTop: 0 }}>Guest accounts live in this browser. Add your email to keep your citizen if you clear your browser or switch devices.</p>
+      <label htmlFor="guest-email" className="sr-only">Email</label>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input id="guest-email" className="input" type="email" autoComplete="email" placeholder="you@example.com" value={addr} onChange={(e) => setAddr(e.target.value)} />
+        <button className="btn small" type="submit" disabled={!valid || busy}>{busy ? '…' : 'Keep my account'}</button>
+      </div>
+      {msg && <p role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)' }}>{msg.text}</p>}
+    </form>
   );
 }
 

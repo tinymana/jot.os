@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import harbourArt from '../assets/lockscreen.webp';
 import { Icon, PennEmblem } from '../ui/Icons';
-import { useGame } from './game';
+import { prefs, useGame } from './game';
 
 const FEATURES = [
   { icon: 'trend', label: 'Trade Stocks' },
@@ -19,6 +19,19 @@ export function Title({ onLocalDemo }: { onLocalDemo: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const goOnline = () => (mode === 'online' ? setStep('email') : switchMode('online', 'signin'));
   const goDemo = () => (mode === 'local' ? onLocalDemo() : switchMode('local', 'demo'));
+  const [guestBusy, setGuestBusy] = useState(false);
+  const goGuest = async () => {
+    if (mode !== 'online') { prefs.set('guestIntent', true); switchMode('online', 'signin'); return; }
+    if (!online) return;
+    setGuestBusy(true);
+    const r = await online.signInGuest();
+    setGuestBusy(false);
+    if (!r.ok) { setStep('email'); setMsg({ ok: false, text: r.message }); }
+  };
+  // Arrived here from the offline title via "Play as guest": sign in straight away.
+  useEffect(() => {
+    if (mode === 'online' && online?.status === 'signedOut' && prefs.get('guestIntent', false)) { prefs.set('guestIntent', false); goGuest(); }
+  }, [mode, online?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   return (
     <div className="title">
@@ -39,6 +52,7 @@ export function Title({ onLocalDemo }: { onLocalDemo: () => void }) {
         <div className="cta">
           <button className="btn-gold" onClick={goOnline}>Become a Citizen</button>
           <button className="btn-ghost" onClick={goOnline}>Sign In</button>
+          <button className="btn-ghost" onClick={goGuest} disabled={guestBusy}>{guestBusy ? 'Opening the gates…' : 'Play as guest (no email)'}</button>
           <button className="link-btn" onClick={goDemo}>or try the offline demo (noncompetitive)</button>
         </div>
       ) : (
@@ -57,6 +71,7 @@ export function Title({ onLocalDemo }: { onLocalDemo: () => void }) {
           {msg && <div role="status" className="note" style={{ color: msg.ok ? 'var(--gold-300)' : 'var(--down)', textAlign: 'left' }}>{msg.text}</div>}
           <button className="btn-gold" type="submit" disabled={!validEmail || sending}>{sending ? 'Sending…' : msg?.ok ? 'Send again' : 'Email me a sign-in link'}</button>
           <span className="note" style={{ color: 'var(--ink-2)' }}>No password needed. New citizens get an account automatically. Penn is fictional — no real money, ever.</span>
+          <button type="button" className="btn-ghost" onClick={goGuest} disabled={guestBusy}>{guestBusy ? 'Opening the gates…' : 'Play as guest instead'}</button>
           <button type="button" className="link-btn" onClick={() => { setStep('menu'); setMsg(null); }}>Back</button>
         </form>
       )}
