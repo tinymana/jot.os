@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import emeraldSrc from '../assets/splash-emerald.webp';
+import neonSrc from '../assets/splash-neon.webp';
+import orbitSrc from '../assets/splash-orbit.webp';
 import { Icon, PennEmblem } from '../ui/Icons';
 import { FAQ, FEATURES, ROADMAP, type Status } from './content';
 import { parsePost, type Post } from './markdown';
@@ -13,8 +16,9 @@ const STATUS_LABEL: Record<Status, string> = { live: 'Playable now', building: '
 
 const GALLERY = [
   { src: 'art/jottonia-panorama.webp', alt: 'Jottonia key art: marble columns frame a sunset harbour with a capitol dome, skyline, superyacht and airship; a lion statue in sunglasses rests on gold bars.', caption: 'Jottonia key art' },
-  { src: 'art/splash-orbit.webp', alt: 'JotOS splash: gold JotOS wordmark above a glowing sunrise over the night side of a planet.', caption: 'Boot splash · Orbit' },
-  { src: 'art/splash-emerald.webp', alt: 'JotOS splash: gold JotOS wordmark and laurel Penn emblem on deep emerald.', caption: 'Boot splash · Emerald' },
+  { src: neonSrc, alt: 'JotOS start screen: glowing laurel Penn app icon, JotOS wordmark, Invest, Bank, Lifestyle and Jottonia icons, and a Press Enter to Begin button.', caption: 'Start screen · Neon' },
+  { src: orbitSrc, alt: 'JotOS splash: gold JotOS wordmark above a glowing sunrise over the night side of a planet.', caption: 'Boot splash · Orbit' },
+  { src: emeraldSrc, alt: 'JotOS splash: gold JotOS wordmark and laurel Penn emblem on deep emerald.', caption: 'Boot splash · Emerald' },
   { src: 'art/concept-title.webp', alt: 'Title screen concept: Jottonia harbour at sunset with gold JotOS title and Become a Citizen button.', caption: 'Title screen concept' },
 ];
 

@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { CATALOG_BY_ID, DEMO_TICK_SPEEDS, ECONOMY_VERSION, formatPenn, sanitizeName, type PlayerSettings } from '../engine';
 import { prefs, useGame } from '../os/game';
 import type { AppProps } from '../os/registry';
-import type { SplashStyle } from '../os/Splash';
+import { DEFAULT_SPLASH, type SplashStyle } from '../os/Splash';
 import { Avatar, AVATAR_COLORS, AVATAR_GLYPHS } from '../ui/Avatar';
 import { AppHeader, Segmented, Sheet } from '../ui/common';
 
@@ -27,7 +27,7 @@ export default function Settings(_: AppProps) {
   const s = p.settings;
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<'reset' | 'season' | null>(null);
-  const [splash, setSplash] = useState<SplashStyle>(() => prefs.get<SplashStyle>('splash', 'orbit'));
+  const [splash, setSplash] = useState<SplashStyle>(() => prefs.get<SplashStyle>('splash', DEFAULT_SPLASH));
   const set = <K extends keyof PlayerSettings>(k: K, v: PlayerSettings[K]) => { actions.updateSettings({ [k]: v } as Partial<PlayerSettings>).catch(() => {}); };
   const equipped = p.inventory.filter((i) => i.equipped).map((i) => CATALOG_BY_ID[i.itemId]?.name);
 
@@ -78,7 +78,7 @@ export default function Settings(_: AppProps) {
             options={[{ value: 'system', label: 'System' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
           <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>Boot splash</div>
           <Segmented label="Boot splash" value={splash} onChange={(v) => { setSplash(v); prefs.set('splash', v); }}
-            options={[{ value: 'orbit', label: 'Orbit' }, { value: 'emerald', label: 'Emerald' }, { value: 'off', label: 'Off' }]} />
+            options={[{ value: 'neon', label: 'Neon' }, { value: 'orbit', label: 'Orbit' }, { value: 'emerald', label: 'Emerald' }, { value: 'off', label: 'Off' }]} />
         </div>
       </div>
 

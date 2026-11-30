@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1] — 2026-11-30
+### Fixed
+- Splash screen was blank on GitHub Pages: art was referenced by a relative path that resolved under `/play/`. Splash images are now bundled by Vite. The browser E2E test now fails on any broken image.
+### Added
+- New default "Neon" start screen (supplied art); Orbit and Emerald remain selectable in Citizen ID → Boot splash.
+
 ## [0.2.0] — 2026-11-30 — Phase 2: online Republic
 ### Added
 - Supabase backend (`supabase/migrations/`): private `jotos` schema with world, quotes, ticks, candles, news, seasons, profiles, season accounts, double-entry ledger, positions, executions, inventory, equity, notifications, archive, jobs.

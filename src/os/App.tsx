@@ -5,7 +5,7 @@ import { GameProvider, prefs, useGame, type Mode } from './game';
 import { NavProvider } from './nav';
 import { Onboarding } from './Onboarding';
 import { Shell } from './Shell';
-import { Splash, type SplashStyle } from './Splash';
+import { DEFAULT_SPLASH, Splash, type SplashStyle } from './Splash';
 import { Title } from './Title';
 import { PennEmblem } from '../ui/Icons';
 
@@ -26,7 +26,7 @@ function Connecting({ text, error, onRetryDemo }: { text: string; error?: string
 
 function Phone() {
   const { state, mode, online, intent, switchMode } = useGame();
-  const splashStyle = prefs.get<SplashStyle>('splash', 'orbit');
+  const splashStyle = prefs.get<SplashStyle>('splash', DEFAULT_SPLASH);
   const skipSplash = splashStyle === 'off' || intent !== undefined;
   const [stage, setStage] = useState<Stage>(() => {
     if (!skipSplash) return 'splash';

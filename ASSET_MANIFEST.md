@@ -4,8 +4,9 @@ Every asset, its origin and rights status. **Nothing here is cleared for commerc
 
 | Path | What | Origin | Status |
 |---|---|---|---|
-| `public/art/splash-orbit.webp` | Boot splash "Orbit" (JotOS wordmark over planet sunrise) | Supplied by creative director, 2026-11-30 (converted from PNG, 1086×1448) | Provenance unknown (likely AI-generated) — **pending rights review** |
-| `public/art/splash-emerald.webp` | Boot splash "Emerald" | Supplied by creative director, 2026-11-30 | Pending rights review |
+| `src/assets/splash-neon.webp` | Start screen "Neon" (default splash): laurel Penn app icon, JotOS wordmark, Invest/Bank/Lifestyle/Jottonia icons; includes "™" marks and the tagline "The Investor's Operating System" | Supplied by creative director, 2026-11-30 (941×1672) | Pending rights review; ™ marks are decorative, not registered |
+| `src/assets/splash-orbit.webp` | Boot splash "Orbit" (JotOS wordmark over planet sunrise) | Supplied by creative director, 2026-11-30 (converted from PNG, 1086×1448) | Provenance unknown (likely AI-generated) — **pending rights review** |
+| `src/assets/splash-emerald.webp` | Boot splash "Emerald" | Supplied by creative director, 2026-11-30 | Pending rights review |
 | `public/art/jottonia-panorama.webp` | Jottonia key art (website hero) — includes fictional ticker strip and "Jottonia™" lettering | Supplied by creative director, 2026-11-30 (1672×941) | Pending rights review; ™ mark is decorative, not a registered mark |
 | `public/art/concept-title.webp`, `docs/reference/title-concept.webp` | Title-screen concept (reference / gallery only) | Supplied by creative director, 2026-11-30 | Pending rights review; not used as UI (baked-in buttons) |
 | `public/favicon.svg` | Penn "P" favicon | Original (this repo) | Original placeholder |

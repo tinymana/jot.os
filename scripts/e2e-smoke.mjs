@@ -34,6 +34,12 @@ const step = async (name, fn) => {
     throw e;
   }
 };
+/** Fail if any <img> on the page is broken (regression: splash art 404'd on GitHub Pages). */
+const assertImagesLoaded = async (page) => {
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 15000 });
+  const broken = await page.evaluate(() => [...document.images].filter((i) => i.naturalWidth === 0).map((i) => i.currentSrc || i.src));
+  if (broken.length) throw new Error(`broken images: ${broken.join(', ')}`);
+};
 const shot = async (page, name) => { await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/${name}.png` }); };
 
 const browser = await chromium.launch();
@@ -48,6 +54,7 @@ try {
   await step('splash renders and is skippable', async () => {
     await page.goto(`${BASE}play/`);
     await page.getByRole('button', { name: /Press Enter or tap to begin/ }).waitFor();
+    await assertImagesLoaded(page);
     await shot(page, '01-splash');
     await page.keyboard.press('Enter');
   });
@@ -169,6 +176,8 @@ try {
   await step('website renders with dev notes and play link', async () => {
     await dp.goto(BASE);
     await dp.getByRole('heading', { name: /Become somebody/ }).waitFor();
+    await dp.evaluate(() => document.querySelectorAll('img[loading=lazy]').forEach((i) => { i.loading = 'eager'; }));
+    await assertImagesLoaded(dp);
     await dp.screenshot({ path: `${OUT}/30-site-desktop.png` });
     await dp.getByRole('link', { name: /Phase 0 & the first playable slice/ }).click();
     await dp.getByRole('heading', { name: 'What shipped' }).waitFor();
