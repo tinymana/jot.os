@@ -21,6 +21,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | A-013 | Currency renamed **Penn → Spenn**, symbol **Ꞩ** (U+A7A8, S with oblique stroke) — supersedes P-014. Place names (Penn Street/Avenue, Tower of Penn) unchanged. Glyph supplied by a Noto Sans/Serif subset because the main fonts lack it. | Creative director, 2026-11-30 |
 | A-014 | Custom SMTP email sender configured in Supabase (lifts the built-in ~2 emails/hour limit; Supabase's default custom-SMTP limit is 30/hour, adjustable under Auth → Rate Limits). | Creative director, 2026-11-30 |
 | A-015 | **Monthly rounds** replace weekly seasons (supersedes the weekly part of A-003 and the Sunday reset of A-008): each round ends at 00:00 on the 1st, America/Los_Angeles (12 rounds/year). Everything economic resets; trophies/titles/achievements persist. **Top 100 All-Time BallerJottonians** ranks the sum of Ꞩ gained/lost (final net worth − starting grant) across all rounds plus the live round. Automated Times notices 7 d / 3 d / 24 h / 1 h before each wipe, plus a 24 h notification. The round running on 2026-11-30 was extended to 2027-01-01 08:00 UTC and becomes the December 2026 round. | Creative director, 2026-11-30 |
+| A-016 | **Fame resets each round** with the possessions that grant it (supersedes P-007's open question). Trophies, titles, achievements and Hall of Fame records persist. Matches the original game as remembered by the creative director. | Creative director, 2026-11-30 |
 
 ## Proposed (in use as reversible defaults — please approve, amend or reject)
 | ID | Decision | Default | Rationale / alternatives |
@@ -31,7 +32,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | P-004 | Execution | Market orders only, long-only, cash-backed; spread 8+400σ bps; slippage 500 bps per 1× depth; fee 0.10% (min P1); max 25% of depth | Limit orders, shorts, leverage deferred until economy approval. |
 | P-005 | Order-pressure impact | 3% per 1× depth, capped 3%/tick, decays with X | Kept below slippage so self-pumping always loses. |
 | P-006 | Price bounds | ±8%/tick clamp; 15%/15-tick circuit breaker → 5-tick halt | |
-| P-007 | Fame formula | Fame = Σ fame of owned items; duplicates ×0.5ⁿ; resale removes that copy's fame; fame resets weekly | Alternative: fame persists partially (would need care to avoid carried advantage). |
+| P-007 | Fame formula (reset approved — A-016) | Fame = Σ fame of owned items; duplicates ×0.5ⁿ; resale removes that copy's fame; fame resets weekly | Alternative: fame persists partially (would need care to avoid carried advantage). |
 | P-008 | Possession valuation | Resale value (flat % of price, no depreciation yet) | Alternative: depreciation over time / condition. |
 | P-009 | Securities valuation | Mid price | Alternative: bid (more conservative). |
 | P-010 | Dividends | Daily, ex-dividend price drop | Weekly payouts would be lumpier. |
