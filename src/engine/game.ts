@@ -11,7 +11,8 @@ import { articleFor } from './news';
 import { createRivals, rebalanceRivals } from './rivals';
 import { seasonFor } from './season';
 import { buyItem, sellItem, type StoreResult } from './store';
-import type { AppNotification, ArchivedSeason, Avatar, GameState, InventoryItem, Player, PlayerSettings } from './types';
+import type { AppNotification, ArchivedSeason, Avatar, GameState, InventoryItem, LeaderRow, Player, PlayerSettings } from './types';
+export type { LeaderRow } from './types';
 import { playerNetWorth, rivalNetWorth } from './valuation';
 
 export const NEWS_CAP = 250;
@@ -226,11 +227,6 @@ export function toggleWatch(state: GameState, ticker: string) {
 }
 
 // ------------------------------------------------------------------ leaderboard
-
-export interface LeaderRow {
-  id: string; name: string; isPlayer: boolean; isDemo: boolean; avatar: Avatar;
-  netWorth: Minor; returnPct: number; fame: number; blurb?: string; title?: string | null;
-}
 
 export function leaderboard(state: GameState): LeaderRow[] {
   const rows: LeaderRow[] = state.rivals.map((r) => {

@@ -1,6 +1,6 @@
 # JotOS — Architecture
 
-> Status: Phase 1 implemented (local); Phase 2 proposed (not provisioned).
+> Status: Phase 1 (offline demo) and Phase 2 (online, Supabase free tier) implemented.
 
 ## 1. Repository layout
 ```
@@ -39,7 +39,30 @@ docs/schema-draft.sql    Proposed Postgres schema for Phase 2 (NOT a migration)
 - **Accessibility:** semantic buttons, labelled regions, dialogs with focus handling & Escape, `role=switch` toggles, chart summaries as `aria-label`, text scale (0.9–1.3), reduced motion (system/on/off), safe-area insets, high-contrast palettes.
 - **Charts:** dependency-free SVG line chart with pointer scrubbing; only persisted simulation data.
 
-## 4. Phase 2 proposal — online Republic (needs approval & budget)
+## 4. Phase 2 — online Republic (implemented)
+
+**Where:** Supabase project `tiny-mana-jams` (free tier, shared with other Tiny Mana games), private schema `jotos`.
+Migrations live in `supabase/migrations/` and are the source of truth.
+
+```
+GitHub Pages (static)          Supabase
+  /play/  ── magic link ──►   Auth (PKCE)
+     │  rpc jotos_snapshot (public, 5 s poll)       ┌───────────────────────────┐
+     │  rpc jotos_me / place_order / buy_item … ──► │ public.jotos_* SECURITY   │
+     │                                              │ DEFINER functions         │──► jotos.* tables (RLS on,
+     │                                              └───────────────────────────┘     no grants, no policies)
+     │                                    pg_cron (every minute) ─ pg_net ─► Edge Function `jotos-tick`
+     │                                                                        └ src/server/worker.ts + src/engine
+     │                                                                          rpc jotos_worker_load / _apply (tick secret)
+```
+- **Authority:** citizens can only call `jotos_*` functions. Each validates `auth.uid()`, locks the season account row, checks the idempotency key, reads the server quote for the current tick (`expected_tick` must match), and posts a balanced ledger transaction — one DB transaction.
+- **Market:** the worker loads the world (including hidden state and the secret seed), applies last tick's net order flow as bounded impact, runs `stepMarket` for every due tick (≤240 per run), and writes quotes, ticks, candles, news, dividends and equity samples in one `jotos_worker_apply` call guarded by `fromTick` (optimistic concurrency) and a unique `tick:<n>` job key.
+- **Secrets:** the seed and tick secret live in `jotos.secrets`; the snapshot strips fundamentals, transients, queued impact and pending rumours. The publishable key in the client is public by design.
+- **Seasons:** the worker stops at the cutoff and requests a rollover; `jotos.rollover` refuses before the published end time, ranks, archives, awards trophies, destroys leftover cash via `sys:season_close` and opens the next week. New-season accounts are created lazily with a fresh grant.
+- **Worker deploy:** `npm run build:worker` bundles handler + engine into `supabase/functions/jotos-tick/index.ts`; the deployed entry imports that file from GitHub **pinned to a commit SHA** (redeploy to update the pin).
+- **Parity:** `worker.test.ts` proves minute-by-minute stepping through the DB round trip equals a continuous engine run, and live server prices were verified identical to a local run with the same seed (the seed was then rotated).
+
+## 4b. Original Phase 2 proposal (kept for reference)
 ```
  Browser (static: GitHub Pages / Vercel)
    │  Supabase Auth (magic link) — anon key only

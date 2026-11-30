@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { CATALOG_BY_ID, DEMO_TICK_SPEEDS, ECONOMY_VERSION, forceEndSeasonForDemo, formatPenn, sanitizeName, type PlayerSettings } from '../engine';
+import { CATALOG_BY_ID, DEMO_TICK_SPEEDS, ECONOMY_VERSION, formatPenn, sanitizeName, type PlayerSettings } from '../engine';
 import { prefs, useGame } from '../os/game';
 import type { AppProps } from '../os/registry';
 import type { SplashStyle } from '../os/Splash';
@@ -22,13 +22,13 @@ function Toggle({ label, checked, onChange, hint }: { label: string; checked: bo
 }
 
 export default function Settings(_: AppProps) {
-  const { state, act, reset } = useGame();
+  const { state, mode, actions, online } = useGame();
   const p = state.player!;
   const s = p.settings;
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<'reset' | 'season' | null>(null);
   const [splash, setSplash] = useState<SplashStyle>(() => prefs.get<SplashStyle>('splash', 'orbit'));
-  const set = <K extends keyof PlayerSettings>(k: K, v: PlayerSettings[K]) => act((st) => { st.player!.settings[k] = v; });
+  const set = <K extends keyof PlayerSettings>(k: K, v: PlayerSettings[K]) => { actions.updateSettings({ [k]: v } as Partial<PlayerSettings>).catch(() => {}); };
   const equipped = p.inventory.filter((i) => i.equipped).map((i) => CATALOG_BY_ID[i.itemId]?.name);
 
   return (
@@ -55,7 +55,7 @@ export default function Settings(_: AppProps) {
       <div className="section">
         <h2 className="section-title">Title</h2>
         <div className="chips" style={{ padding: 0, flexWrap: 'wrap' }}>
-          {p.titles.map((t) => <button key={t} className="chip" aria-pressed={p.activeTitle === t} onClick={() => act((st) => { st.player!.activeTitle = t; })}>{t}</button>)}
+          {p.titles.map((t) => <button key={t} className="chip" aria-pressed={p.activeTitle === t} onClick={() => actions.updateProfile({ activeTitle: t })}>{t}</button>)}
         </div>
         <p className="note">Titles are lifetime cosmetic rewards. They never affect money or starting capital.</p>
       </div>
@@ -111,11 +111,21 @@ export default function Settings(_: AppProps) {
         ))}
       </div>
 
+      {mode === 'online' ? (
+      <div className="section">
+        <h2 className="section-title">Account</h2>
+        <div className="card">
+          <p style={{ marginTop: 0 }}>Signed in{online?.email ? <> as <strong>{online.email}</strong></> : null}. You&rsquo;re playing in the <strong>online season</strong> — one shared market with real citizens, run by the Republic&rsquo;s servers.</p>
+          <p className="note">Economy {ECONOMY_VERSION} · Starting grant {formatPenn(state.config.startingCash, { whole: true })} · Market tick every {Math.round(state.config.tickMs / 1000)}s</p>
+          <button className="btn secondary" onClick={() => setConfirm('reset')}>Sign out</button>
+        </div>
+      </div>
+      ) : (
       <div className="section">
         <h2 className="section-title">Local demo tools</h2>
         <div className="card">
           <div style={{ fontWeight: 600, marginBottom: 8 }}>Market speed</div>
-          <Segmented label="Market speed" value={String(state.config.tickMs)} onChange={(v) => act((st) => { st.config.tickMs = Number(v); })}
+          <Segmented label="Market speed" value={String(state.config.tickMs)} onChange={(v) => actions.setTickMs?.(Number(v))}
             options={DEMO_TICK_SPEEDS.map((d) => ({ value: String(d.tickMs), label: d.label }))} />
           <p className="note">Production proposal: one tick per 60 seconds. Faster speeds are for trying the demo.</p>
           <button className="btn secondary" onClick={() => setConfirm('season')}>End this week now (preview rollover)</button>
@@ -123,19 +133,20 @@ export default function Settings(_: AppProps) {
           <p className="note">Economy {ECONOMY_VERSION} · Starting grant {formatPenn(state.config.startingCash, { whole: true })} · Seed hidden in online play</p>
         </div>
       </div>
+      )}
       <p className="note" style={{ padding: '0 18px', textAlign: 'center' }}>JotOS · A Tiny Mana Studios game · All names provisional</p>
 
       {editing && <EditProfile onClose={() => setEditing(false)} />}
       {confirm && (
         <Sheet onClose={() => setConfirm(null)} label="Confirm">
-          <h2 style={{ marginTop: 0 }}>{confirm === 'reset' ? 'Erase everything?' : 'End this week now?'}</h2>
+          <h2 style={{ marginTop: 0 }}>{confirm === 'reset' ? (mode === 'online' ? 'Sign out?' : 'Erase everything?') : 'End this week now?'}</h2>
           <p className="note">{confirm === 'reset'
-            ? 'This deletes your citizen, history and the local market from this browser. It cannot be undone.'
+            ? (mode === 'online' ? 'Your citizen and portfolio stay safe on the server. Sign back in any time with your email.' : 'This deletes your citizen, history and the local market from this browser. It cannot be undone.')
             : 'Demo only: closes the current season immediately, archives your results and starts a fresh week with equal capital. The next week still ends at the real Sunday cutoff.'}</p>
           <button className={`btn ${confirm === 'reset' ? 'danger' : ''}`} onClick={() => {
-            if (confirm === 'reset') { reset(); window.location.hash = '/'; } else act((st, now) => forceEndSeasonForDemo(st, now));
+            if (confirm === 'reset') { actions.reset(); window.location.hash = '/'; } else actions.forceEndSeason?.();
             setConfirm(null);
-          }}>{confirm === 'reset' ? 'Erase local data' : 'End week'}</button>
+          }}>{confirm === 'reset' ? (mode === 'online' ? 'Sign out' : 'Erase local data') : 'End week'}</button>
           <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => setConfirm(null)}>Cancel</button>
         </Sheet>
       )}
@@ -144,8 +155,9 @@ export default function Settings(_: AppProps) {
 }
 
 function EditProfile({ onClose }: { onClose: () => void }) {
-  const { state, act } = useGame();
+  const { state, actions } = useGame();
   const p = state.player!;
+  const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState(p.displayName);
   const [glyph, setGlyph] = useState(p.avatar.glyph);
   const [color, setColor] = useState(p.avatar.color);
@@ -161,7 +173,11 @@ function EditProfile({ onClose }: { onClose: () => void }) {
       <div className="swatches" role="group" aria-label="Colour">
         {AVATAR_COLORS.map((c) => <button key={c} aria-pressed={c === color} aria-label={`Colour ${c}`} style={{ background: c }} onClick={() => setColor(c)} />)}
       </div>
-      <button className="btn" disabled={!clean} onClick={() => { act((st) => { st.player!.displayName = clean!; st.player!.avatar = { glyph, color }; }); onClose(); }}>Save</button>
+      {err && <p role="alert" className="note" style={{ color: 'var(--down)' }}>{err}</p>}
+      <button className="btn" disabled={!clean} onClick={async () => {
+        const r = await actions.updateProfile({ displayName: clean!, avatar: { glyph, color } });
+        if (r.ok) onClose(); else setErr(r.error === 'name_taken' ? 'That name is already taken by another citizen.' : 'Please choose a different name.');
+      }}>Save</button>
     </Sheet>
   );
 }

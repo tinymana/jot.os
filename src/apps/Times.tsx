@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { COMPANY_BY_TICKER, dayChange, formatPenn, markArticleRead, SECTORS, type NewsArticle } from '../engine';
+import { COMPANY_BY_TICKER, dayChange, formatPenn, SECTORS, type NewsArticle } from '../engine';
 import { useGame } from '../os/game';
 import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
@@ -86,10 +86,10 @@ function Front() {
 }
 
 function Article({ id }: { id: string }) {
-  const { state, now, act } = useGame();
+  const { state, now, actions } = useGame();
   const nav = useNav();
   const a = state.news.find((x) => x.id === id);
-  useEffect(() => { if (a) act((s, t) => markArticleRead(s, a.id, t)); }, [a?.id]); // eslint-disable-line
+  useEffect(() => { if (a) actions.markRead(a.id).catch(() => {}); }, [a?.id]); // eslint-disable-line
   if (!a) return <><AppHeader back title="Story" /><div className="empty">This story has scrolled out of the archive.</div></>;
   const original = a.eventKind.startsWith('rumor_') ? state.news.find((x) => x.eventKind === 'rumor' && x.tickers[0] === a.tickers[0] && x.at < a.at) : null;
   return (

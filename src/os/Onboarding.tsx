@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { formatPenn, registerCitizen, sanitizeName } from '../engine';
+import { formatPenn, sanitizeName } from '../engine';
 import { Avatar, AVATAR_COLORS, AVATAR_GLYPHS } from '../ui/Avatar';
 import { PennEmblem } from '../ui/Icons';
 import { useGame } from './game';
 
 export function Onboarding({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
-  const { state, act } = useGame();
+  const { state, actions, mode } = useGame();
   const [step, setStep] = useState<'profile' | 'issued'>('profile');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [glyph, setGlyph] = useState('crown');
   const [color, setColor] = useState(AVATAR_COLORS[0]);
@@ -34,18 +36,26 @@ export function Onboarding({ onDone, onCancel }: { onDone: () => void; onCancel:
           <div style={{ fontSize: 34, fontWeight: 800, color: 'var(--gold-400)', margin: '6px 0' }} className="num">{formatPenn(state.config.startingCash, { whole: true })}</div>
           <div className="note">Read the news, trade on Robin U, buy something ridiculous on Jotazon, climb the Rich List. The week resets Sunday at midnight (Los Angeles time) and everyone starts equal again.</div>
         </div>
-        <p className="note" style={{ textAlign: 'center' }}>This is a <strong>local, noncompetitive demo</strong>. Penn is fictional and has no real-world value. Rivals on the Rich List are simulated.</p>
+        {mode === 'online'
+          ? <p className="note" style={{ textAlign: 'center' }}><span className="online-flag">Online season</span><br />You&rsquo;re in the shared market with real citizens. Penn is fictional and has no real-world value.</p>
+          : <p className="note" style={{ textAlign: 'center' }}>This is a <strong>local, noncompetitive demo</strong>. Penn is fictional and has no real-world value. Rivals on the Rich List are simulated.</p>}
         <button className="btn-gold" onClick={onDone}>Enter Jottonia</button>
       </div>
     );
   }
 
   return (
-    <form className="onboard" onSubmit={(e) => {
+    <form className="onboard" onSubmit={async (e) => {
       e.preventDefault();
-      if (!valid) return;
-      act((s, now) => registerCitizen(s, { displayName: name, avatar: { glyph, color } }, now));
-      setStep('issued');
+      if (!valid || busy) return;
+      setBusy(true); setErr(null);
+      try {
+        const r = await actions.register(name, { glyph, color });
+        if (r.ok) setStep('issued');
+        else setErr(r.error === 'name_taken' ? 'Another citizen already uses that name. Try another.' : 'Please choose a different name (2–20 characters).');
+      } catch (ex) {
+        setErr(`Couldn't reach the Republic: ${(ex as Error).message}`);
+      } finally { setBusy(false); }
     }}>
       <button type="button" className="back-btn" onClick={onCancel}>‹ Back</button>
       <div className="eyebrow" style={{ color: 'var(--gold-400)', letterSpacing: '0.2em', fontSize: 12, marginTop: 8 }}>CITIZENSHIP APPLICATION</div>
@@ -67,7 +77,8 @@ export function Onboarding({ onDone, onCancel }: { onDone: () => void; onCancel:
       <div className="swatches" role="group" aria-labelledby="color-label">
         {AVATAR_COLORS.map((c) => <button type="button" key={c} aria-pressed={c === color} aria-label={`Colour ${c}`} style={{ background: c }} onClick={() => setColor(c)} />)}
       </div>
-      <button className="btn-gold" type="submit" disabled={!valid} style={{ width: '100%', opacity: valid ? 1 : 0.5 }}>Issue my Citizen ID</button>
+      {err && <p role="alert" className="note" style={{ color: 'var(--down)' }}>{err}</p>}
+      <button className="btn-gold" type="submit" disabled={!valid || busy} style={{ width: '100%', opacity: valid ? 1 : 0.5 }}>{busy ? 'Issuing…' : 'Issue my Citizen ID'}</button>
     </form>
   );
 }

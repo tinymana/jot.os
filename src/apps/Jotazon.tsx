@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import {
-  CATALOG, CATALOG_BY_ID, CATEGORY_LABELS, fameForNextCopy, formatPenn, penn, ownedCount, playerNetWorth, purchaseItem,
-  resaleValue, resellItem, STORE_ERROR_TEXT, toggleEquip, type CatalogItem, type InventoryItem, type ItemCategory,
+  CATALOG, CATALOG_BY_ID, CATEGORY_LABELS, fameForNextCopy, formatPenn, penn, ownedCount, playerNetWorth,
+  resaleValue, STORE_ERROR_TEXT, type CatalogItem, type InventoryItem, type ItemCategory,
 } from '../engine';
 import { idemKey, useGame } from '../os/game';
 import { useNav } from '../os/nav';
@@ -68,8 +68,9 @@ function Shop() {
 }
 
 function ItemSheet({ item, onClose }: { item: CatalogItem; onClose: () => void }) {
-  const { state, act } = useGame();
+  const { state, actions } = useGame();
   const nav = useNav();
+  const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(() => idemKey('buy'));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const owned = ownedCount(state, item.id);
@@ -77,8 +78,10 @@ function ItemSheet({ item, onClose }: { item: CatalogItem; onClose: () => void }
   const cash = playerNetWorth(state).cash;
   const resale = Math.round((item.price * item.resaleBps) / 10_000);
   const atLimit = owned >= item.maxPerPlayer;
-  const buy = () => {
-    const r = act((s, now) => purchaseItem(s, item.id, key, now));
+  const buy = async () => {
+    setBusy(true);
+    let r;
+    try { r = await actions.buyItem(item.id, key); } catch (e) { setMsg({ ok: false, text: `Couldn't reach the store: ${(e as Error).message}` }); return; } finally { setBusy(false); }
     if (r.ok) { setMsg({ ok: true, text: `Delivered! +${r.value.fameGranted} fame${r.value.equipped ? ' · equipped' : ''}.` }); setKey(idemKey('buy')); }
     else setMsg({ ok: false, text: STORE_ERROR_TEXT[r.error] });
   };
@@ -103,7 +106,7 @@ function ItemSheet({ item, onClose }: { item: CatalogItem; onClose: () => void }
           <div><dt>Condition</dt><dd>New</dd></div>
         </dl>
         {msg && <div role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)', marginBottom: 10 }}>{msg.text}</div>}
-        <button className="btn" onClick={buy} disabled={atLimit || cash < item.price}>
+        <button className="btn" onClick={buy} disabled={busy || atLimit || cash < item.price}>
           {atLimit ? 'Limit reached' : cash < item.price ? `Need ${formatPenn(item.price - cash, { compact: true })} more` : `Buy for ${formatPenn(item.price, { compact: item.price >= penn(1_000_000) })}`}
         </button>
         {msg?.ok && <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => { onClose(); nav.go('/app/jotazon/mine'); }}>View in My Stuff</button>}
@@ -114,7 +117,7 @@ function ItemSheet({ item, onClose }: { item: CatalogItem; onClose: () => void }
 }
 
 function Mine() {
-  const { state, act } = useGame();
+  const { state, actions } = useGame();
   const nav = useNav();
   const p = state.player!;
   const [selling, setSelling] = useState<InventoryItem | null>(null);
@@ -137,7 +140,7 @@ function Mine() {
                 <span className="t1" style={{ display: 'block' }}>{item.name}</span>
                 <span className="t2" style={{ display: 'block' }}>Paid {formatPenn(inv.pricePaid, { compact: true })} · resale {formatPenn(resaleValue(inv), { compact: true })} · ★{inv.fameGranted}</span>
               </span>
-              {item.slot && <button className="btn small secondary" aria-pressed={inv.equipped} onClick={() => act((s) => toggleEquip(s, inv.instanceId))}>{inv.equipped ? 'Equipped' : 'Equip'}</button>}
+              {item.slot && <button className="btn small secondary" aria-pressed={inv.equipped} onClick={() => actions.toggleEquip(inv.instanceId)}>{inv.equipped ? 'Equipped' : 'Equip'}</button>}
               <button className="btn small secondary" aria-label={`Sell ${item.name}`} onClick={() => setSelling(inv)}><Icon name="coin" size={16} /></button>
             </li>
           );
@@ -148,7 +151,7 @@ function Mine() {
           <div style={theme}>
             <h2 style={{ marginTop: 0 }}>Sell {CATALOG_BY_ID[selling.itemId].name}?</h2>
             <p>Jotazon will pay <strong className="num">{formatPenn(resaleValue(selling))}</strong> and you&rsquo;ll lose <strong>★ {selling.fameGranted}</strong> fame.</p>
-            <button className="btn" onClick={() => { act((s, now) => resellItem(s, selling.instanceId, key, now)); setKey(idemKey('sell')); setSelling(null); }}>Sell to Jotazon</button>
+            <button className="btn" onClick={async () => { const id = selling.instanceId; setSelling(null); await actions.sellItem(id, key); setKey(idemKey('sell')); }}>Sell to Jotazon</button>
             <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => setSelling(null)}>Keep it</button>
           </div>
         </Sheet>

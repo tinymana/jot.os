@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import {
-  COMPANIES, COMPANY_BY_TICKER, dayChange, formatPenn, formatPct, nextEarningsTick, ORDER_ERROR_TEXT, placeOrder,
-  playerNetWorth, previewOrder, SECTORS, toggleWatch, type Execution, type Side,
+  COMPANIES, COMPANY_BY_TICKER, dayChange, formatPenn, formatPct, nextEarningsTick, ORDER_ERROR_TEXT,
+  playerNetWorth, previewOrder, SECTORS, type Execution, type Side,
 } from '../engine';
 import { idemKey, useGame } from '../os/game';
 import { useNav } from '../os/nav';
@@ -145,7 +145,7 @@ function StockRow({ ticker }: { ticker: string }) {
 type Range = '1H' | '4H' | '1D' | '1W';
 
 function StockDetail({ ticker }: { ticker: string }) {
-  const { state, now, act } = useGame();
+  const { state, now, actions } = useGame();
   const nav = useNav();
   const c = COMPANY_BY_TICKER[ticker];
   const cm = state.market.companies[ticker];
@@ -166,7 +166,7 @@ function StockDetail({ ticker }: { ticker: string }) {
     return [...cm.candles.slice(-n).map((cd) => ({ t: cd.t, v: cd.c })), { t: state.market.lastTickAt, v: cm.price }];
   }, [range, state.market.tick, ticker]); // eslint-disable-line
 
-  const earningsTick = nextEarningsTick(state.seed, state.config, ticker, state.market.tick);
+  const earningsTick = state.remote?.earnings[ticker] ?? nextEarningsTick(state.seed, state.config, ticker, state.market.tick);
   const earningsAt = state.market.lastTickAt + (earningsTick - state.market.tick) * state.config.tickMs;
   const related = state.news.filter((a) => a.tickers.includes(ticker)).slice(0, 5);
   const marketCap = cm.price * c.sharesOutstanding;
@@ -174,7 +174,7 @@ function StockDetail({ ticker }: { ticker: string }) {
   return (
     <>
       <AppHeader back title={<span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><CompanyBadge ticker={c.ticker} color={c.color} size={34} />{c.ticker}</span>}
-        right={<button className="btn small secondary" aria-pressed={watching} onClick={() => act((s) => toggleWatch(s, ticker))}>{watching ? '★ Watching' : '☆ Watch'}</button>} />
+        right={<button className="btn small secondary" aria-pressed={watching} onClick={() => actions.toggleWatch(ticker)}>{watching ? '★ Watching' : '☆ Watch'}</button>} />
       <div className="section" style={{ marginTop: 0 }}>
         <div className="note">{c.name} · {SECTORS[c.sector].label}</div>
         <div style={{ fontSize: '2.2em', fontWeight: 800 }} className="num">{formatPenn(cm.price)}</div>
@@ -246,7 +246,8 @@ function StockDetail({ ticker }: { ticker: string }) {
 }
 
 function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialSide: Side; onClose: () => void }) {
-  const { state, act } = useGame();
+  const { state, actions } = useGame();
+  const [busy, setBusy] = useState(false);
   const [side, setSide] = useState<Side>(initialSide);
   const [qtyText, setQtyText] = useState('10');
   const [done, setDone] = useState<Execution | null>(null);
@@ -270,11 +271,16 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
     );
   }
 
-  const submit = () => {
+  const submit = async () => {
     setError(null);
-    const r = act((s, now) => placeOrder(s, { ticker, side, qty, idempotencyKey: key, expectedTick: pv.quote.tick }, now));
-    if (r.ok) setDone(r.execution);
-    else setError(ORDER_ERROR_TEXT[r.error]);
+    setBusy(true);
+    try {
+      const r = await actions.placeOrder({ ticker, side, qty, idempotencyKey: key, expectedTick: pv.quote.tick });
+      if (r.ok) setDone(r.execution);
+      else setError(ORDER_ERROR_TEXT[r.error] ?? r.error);
+    } catch (e) {
+      setError(`Couldn't reach Robin U: ${(e as Error).message}. Your order was not placed.`);
+    } finally { setBusy(false); }
   };
 
   return (
@@ -301,7 +307,7 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
         {(pv.errors.length > 0 || error) && (
           <div role="alert" className="note" style={{ color: 'var(--down)', marginBottom: 10 }}>{error ?? ORDER_ERROR_TEXT[pv.errors[0]]}</div>
         )}
-        <button className="btn" onClick={submit} disabled={pv.errors.length > 0}>Confirm {side === 'buy' ? 'purchase' : 'sale'}</button>
+        <button className="btn" onClick={submit} disabled={busy || pv.errors.length > 0}>Confirm {side === 'buy' ? 'purchase' : 'sale'}</button>
         <p className="note">Quote for market tick #{pv.quote.tick}. If the market ticks before you confirm, you&rsquo;ll be asked to review the new price. Large orders move the price against you; a buy-then-sell round trip always costs the spread, slippage and fees.</p>
       </div>
     </Sheet>

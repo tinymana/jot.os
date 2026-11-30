@@ -127,10 +127,10 @@ function Home({ open }: { open: (app: AppDef) => void }) {
 }
 
 function NotificationCenter({ onClose }: { onClose: () => void }) {
-  const { state, now, act } = useGame();
+  const { state, now, actions } = useGame();
   const nav = useNav();
   const { time, date } = useClock(now);
-  useEffect(() => () => { act((s) => s.notifications.forEach((n) => { n.read = true; })); }, [act]);
+  useEffect(() => () => { actions.markNotificationsRead().catch(() => {}); }, [actions]);
   return (
     <div className="overlay shade" role="dialog" aria-modal="true" aria-label="Notification center">
       <div className="nc">

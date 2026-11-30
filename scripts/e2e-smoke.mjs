@@ -54,7 +54,7 @@ try {
   await step('title screen', async () => {
     await page.getByRole('button', { name: 'Become a Citizen' }).waitFor();
     await shot(page, '02-title');
-    await page.getByRole('button', { name: 'Become a Citizen' }).click();
+    await page.getByRole('button', { name: /offline demo/ }).click();
   });
   await step('onboarding issues a citizen with P1,000,000', async () => {
     await page.getByLabel('Display name').fill('Baron Bullion');
@@ -72,7 +72,7 @@ try {
     await page.getByRole('button', { name: /^Jottonia Times/ }).click();
     await page.getByRole('heading', { name: 'The Jottonia Times' }).waitFor();
     await shot(page, '05-times');
-    const withTicker = page.locator('[data-app="times"] .row').filter({ hasText: /[A-Z]{4}/ }).first();
+    const withTicker = page.locator('[data-app="times"] .row').filter({ hasText: /(ago|now) · [A-Z]{4}/ }).first();
     await withTicker.click();
     await page.getByRole('heading', { name: 'Securities in this story' }).waitFor();
     await shot(page, '06-article');
@@ -157,7 +157,7 @@ try {
     await dp.goto(`${BASE}play/`);
     await dp.getByRole('button', { name: /tap to begin/ }).waitFor();
     await dp.keyboard.press('Enter');
-    await dp.getByRole('button', { name: 'Become a Citizen' }).click();
+    await dp.getByRole('button', { name: /offline demo/ }).click();
     await dp.getByLabel('Display name').fill('Desk Tycoon');
     await dp.getByRole('button', { name: 'Issue my Citizen ID' }).click();
     await dp.getByRole('button', { name: 'Enter Jottonia' }).click();

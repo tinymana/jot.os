@@ -13,6 +13,11 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | A-005 | Work proceeds in phases with approval gates; no paid infrastructure, deployment or destructive migrations without approval. | Master brief |
 | A-006 | All work goes in the `tinymana/jot.os` repository (not `skidoodle`). | Creative director, 2026-11-30 |
 | A-007 | A project website with features, dev notes and a portal to play is part of the repo. | Creative director, 2026-11-30 |
+| A-008 | Economy defaults approved as-is: P1,000,000 start; Sunday 00:00 America/Los_Angeles reset; 60 s ticks; 0.1% fee (min P1) with size slippage; duplicate items ×0.5 fame, resale removes fame; possessions at resale value (supersedes P-001–P-004, P-007, P-008). | Creative director, 2026-11-30 |
+| A-009 | Proceed with Phase 2 online play on Supabase **free tier only**; no paid plans or public launch without asking. | Creative director, 2026-11-30 |
+| A-010 | Host the backend in the existing free project `tiny-mana-jams` (2-project free limit reached), isolated in its own private `jotos` schema. | Creative director, 2026-11-30 |
+| A-011 | Standing approval for Supabase migrations and deploys to the JotOS backend. | Creative director, 2026-11-30 |
+| A-012 | Website published on GitHub Pages from the `gh-pages` branch (built by GitHub Actions). | Creative director, 2026-11-30 |
 
 ## Proposed (in use as reversible defaults — please approve, amend or reject)
 | ID | Decision | Default | Rationale / alternatives |
@@ -29,12 +34,15 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | P-010 | Dividends | Daily, ex-dividend price drop | Weekly payouts would be lumpier. |
 | P-011 | Universe size | 12 companies & 20 goods for the slice → 50 & 100 at launch | |
 | P-012 | Stack & hosting | TypeScript + React 18 + Vite; custom SVG charts (no chart lib); Supabase (Auth/Postgres/Realtime) + scheduled worker in Phase 2; static site on GitHub Pages or Vercel | **Nothing provisioned.** Needs budget approval. |
-| P-013 | Auth | Email magic link (Supabase Auth); guest tutorial stays local & noncompetitive | Alternatives: OAuth (Apple/Google). |
+| P-013 | Auth | Email magic link (Supabase Auth, PKCE flow); offline demo stays local & noncompetitive | **Implemented.** Alternatives: OAuth (Apple/Google). Shared auth users with other games in the same project. |
 | P-014 | Currency glyph | Plain **"P"** prefix (e.g. P1,250.00) in UI; the laurel ₱-style emblem is used only as art | Avoids using a real currency symbol (₱ is the Philippine peso). |
 | P-015 | Demo rivals | 6 simulated citizens with fixed strategies populate the local Rich List; clearly labelled "DEMO RIVAL"; never move the market | Removed in online seasons. |
 | P-016 | Supplied art | Splash (Orbit/Emerald) and Jottonia panorama used as provided; title screen rebuilt in CSS/SVG because the concept image has baked-in UI | Pending rights review — see `ASSET_MANIFEST.md`. |
 | P-017 | Offline catch-up cap | 20,160 ticks (~14 days); beyond that the market sleeps | |
 | P-018 | Late joiners | Start with standard grant at join; ranked from join | Alternative: no joining after day N. |
+| P-019 | Online order pressure | Net signed order flow per ticker during a tick becomes one bounded impact on the next tick | Same caps as local (3%/tick). |
+| P-020 | Client refresh | Poll market every 5 s, citizen state every 20 s or on new tick, leaderboard every 30 s (no Realtime yet) | Realtime channel later if needed. |
+| P-021 | Worker code delivery | Edge Function entry imports the bundled worker from GitHub raw, **pinned to a commit SHA** | Avoids hand-copying the bundle; redeploy to change the pin. |
 
 ## Rejected
 | ID | Decision | Why |

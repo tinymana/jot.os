@@ -1,0 +1,125 @@
+/**
+ * Builds a read-only client mirror (same GameState shape the apps already render) from server data.
+ * The server stays authoritative; the mirror is replaced/merged on every poll.
+ */
+import { CATALOG_BY_ID } from '../engine/catalog';
+import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
+import { DEFAULT_SETTINGS } from '../engine/game';
+import type {
+  AppNotification, ArchivedSeason, Avatar, Candle, CompanyMarket, Execution, GameState, InventoryItem, LeaderRow,
+  LedgerTx, NewsArticle, Player, Regime, SeasonInfo,
+} from '../engine/types';
+
+export interface Snapshot {
+  ready: boolean;
+  serverNow: number;
+  tick: number;
+  lastTickAt: number;
+  regime: Regime;
+  config: Partial<EconomyConfig>;
+  earnings: Record<string, number>;
+  season: SeasonInfo;
+  companies: Record<string, Omit<CompanyMarket, 'fundamental' | 'transient' | 'pendingImpact' | 'raw' | 'rawT' | 'candles'>>;
+  ticks: Record<string, { t: number[]; at: number[]; p: number[] }>;
+  candles: Record<string, [number, number, number, number, number, number][]>;
+  news: NewsArticle[];
+}
+
+export interface Me {
+  signedIn: boolean;
+  profile: null | {
+    id: string; displayName: string; avatar: Avatar; citizenNo: string; activeTitle: string | null; titles: string[];
+    achievements: Record<string, number>; settings: Record<string, unknown>; watchlist: string[]; readArticles: string[];
+    tutorial: Record<string, boolean>; joinedAt: number;
+  };
+  account?: {
+    id: string; seasonId: string; cash: number; fame: number; dividends: number; trades: number;
+    bestNetWorth: number; bestReturn: number; joinedAt: number; audit: { ok: boolean; journal: number; cached: number };
+  };
+  positions?: { ticker: string; qty: number; costBasis: number }[];
+  inventory?: InventoryItem[];
+  executions?: Execution[];
+  ledger?: LedgerTx[];
+  equity?: { t: number; v: number }[];
+  notifications?: AppNotification[];
+  archive?: ArchivedSeason[];
+}
+
+const RAW_KEEP = 240;
+const CANDLE_KEEP = 800;
+
+export function emptyMirror(): GameState {
+  return {
+    schema: 1, seed: 0, createdAt: Date.now(), config: { ...DEFAULT_CONFIG },
+    market: { tick: 0, lastTickAt: 0, regime: 'calm', companies: {}, pendingRumors: [] },
+    news: [], season: { id: '', startMs: 0, endMs: 0 }, player: null,
+    ledger: { seq: 0, txs: [], balances: {} }, rivals: [], archive: [], notifications: [], idempotency: {}, idSeq: 0,
+    remote: { earnings: {}, leaderboard: [], audit: { ok: true }, serverOffsetMs: 0 },
+  };
+}
+
+/** Merge a snapshot (full when sinceTick < 0, incremental otherwise) into the mirror. */
+export function applySnapshot(s: GameState, snap: Snapshot): void {
+  if (!snap.ready) return;
+  s.config = { ...DEFAULT_CONFIG, ...snap.config };
+  s.season = snap.season;
+  s.market.tick = Number(snap.tick);
+  s.market.lastTickAt = Number(snap.lastTickAt);
+  s.market.regime = snap.regime;
+  s.remote = { ...(s.remote ?? emptyMirror().remote!), earnings: snap.earnings ?? {}, serverOffsetMs: snap.serverNow - Date.now() };
+  for (const [t, c] of Object.entries(snap.companies ?? {})) {
+    const prev = s.market.companies[t];
+    const cm: CompanyMarket = prev ?? { ...c, fundamental: 0, transient: 0, pendingImpact: 0, raw: [], rawT: [], candles: [] };
+    Object.assign(cm, c, { fundamental: 0, transient: 0, pendingImpact: 0 });
+    const ticks = snap.ticks?.[t];
+    if (ticks) {
+      const lastTick = cm.raw.length ? (cm as CompanyMarket & { _lastTick?: number })._lastTick ?? -1 : -1;
+      ticks.t.forEach((tk, i) => {
+        if (tk > lastTick) { cm.raw.push(ticks.p[i]); cm.rawT.push(ticks.at[i]); (cm as CompanyMarket & { _lastTick?: number })._lastTick = tk; }
+      });
+      if (cm.raw.length > RAW_KEEP) { cm.raw.splice(0, cm.raw.length - RAW_KEEP); cm.rawT.splice(0, cm.rawT.length - RAW_KEEP); }
+    }
+    for (const [tick, at, o, h, l, cl] of snap.candles?.[t] ?? []) {
+      const cd: Candle = { tick, t: at, o, h, l, c: cl };
+      const i = cm.candles.findIndex((x) => x.tick === tick);
+      if (i >= 0) cm.candles[i] = cd;
+      else cm.candles.push(cd);
+    }
+    cm.candles.sort((a, b) => a.tick - b.tick);
+    if (cm.candles.length > CANDLE_KEEP) cm.candles.splice(0, cm.candles.length - CANDLE_KEEP);
+    s.market.companies[t] = cm;
+  }
+  if (snap.news?.length) {
+    const known = new Set(s.news.map((n) => n.id));
+    const fresh = snap.news.filter((n) => !known.has(n.id));
+    s.news = [...fresh, ...s.news].sort((a, b) => b.tick - a.tick || (a.id < b.id ? 1 : -1)).slice(0, 250);
+  }
+}
+
+/** Replace the citizen part of the mirror with the server's view. */
+export function applyMe(s: GameState, me: Me): void {
+  if (!me.profile || !me.account) { s.player = null; return; }
+  const p = me.profile;
+  const a = me.account;
+  const positions: Player['positions'] = {};
+  for (const pos of me.positions ?? []) positions[pos.ticker] = { ticker: pos.ticker, qty: Number(pos.qty), costBasis: Number(pos.costBasis) };
+  s.player = {
+    id: a.id, citizenNo: p.citizenNo, displayName: p.displayName, avatar: p.avatar, joinedAt: p.joinedAt, seasonJoinedAt: a.joinedAt,
+    positions, executions: (me.executions ?? []).map((e) => ({ ...e, realizedPnl: e.realizedPnl ?? undefined })),
+    inventory: me.inventory ?? [], fameEvents: [], fame: a.fame,
+    watchlist: p.watchlist ?? [], readArticles: p.readArticles ?? [], achievements: p.achievements ?? {},
+    titles: p.titles ?? ['Citizen'], activeTitle: p.activeTitle, dividendsReceived: Number(a.dividends), tradesCount: a.trades,
+    equityHistory: me.equity ?? [], tutorial: p.tutorial ?? {},
+    settings: { ...DEFAULT_SETTINGS, ...(p.settings as object) }, bestNetWorth: Number(a.bestNetWorth), bestReturn: a.bestReturn,
+  };
+  s.ledger = { seq: me.ledger?.length ?? 0, txs: me.ledger ?? [], balances: { [`cash:${a.id}`]: Number(a.cash) } };
+  s.notifications = me.notifications ?? [];
+  s.archive = (me.archive ?? []).map((x) => ({
+    ...x, possessions: x.possessions.map((ps) => ({ ...ps, name: CATALOG_BY_ID[ps.itemId]?.name ?? ps.itemId })),
+  }));
+  s.remote = { ...(s.remote ?? emptyMirror().remote!), audit: a.audit };
+}
+
+export function applyLeaderboard(s: GameState, rows: LeaderRow[]): void {
+  s.remote = { ...(s.remote ?? emptyMirror().remote!), leaderboard: rows.map((r) => ({ ...r, netWorth: Number(r.netWorth) })) };
+}

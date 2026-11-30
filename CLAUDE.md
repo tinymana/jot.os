@@ -23,9 +23,11 @@ You are working on **JotOS**, a Tiny Mana Studios game. The creative director ap
 - `npm test` (Vitest) · `npm run typecheck` · `npm run build`
 - `npm run e2e` (after `npm run build`; uses pre-installed Playwright Chromium) → `screenshots/`
 - `npm run balance -- 200` → strategy report
+- `npm run build:worker` → bundle the `jotos-tick` Edge Function; `node scripts/e2e-online.mjs` → online E2E (see docs/TESTING.md)
+- Backend: Supabase project `tiny-mana-jams`, schema `jotos`. Never touch other schemas there (aussie8, fnd, typlympics, public tables). Migrations go in `supabase/migrations/` and must match what is applied.
 
 ## Conventions
-- TypeScript strict. React function components. One shared game state via `useGame().act(fn)`.
+- TypeScript strict. React function components. Read state via `useGame().state`; change it only through `useGame().actions` (local engine or server RPC — never mutate state directly in apps).
 - New app: add to `src/os/registry.tsx` (stable id = route segment), lazy component in `src/apps/`, palette via CSS vars `--app-*`, and a `statusBg`.
 - Accessibility: real buttons, labelled dialogs, focus on open, Escape to close/back, `aria-label` summaries for charts, respect text scale and reduced motion.
 - Dev notes: add `devlog/YYYY-MM-DD-slug.md` with front-matter; it appears on the website automatically.

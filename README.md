@@ -2,7 +2,9 @@
 
 *A Tiny Mana Studios game (working title).* Become a citizen of Jottonia, read the news, trade satirical stocks on Robin U, buy absurd luxuries on Jotazon and climb the weekly Rich List — all on a fictional smartphone. **In Gold We Trust.**
 
-> Current build: **Phase 1 local demo** — noncompetitive, runs entirely in your browser. Penn is fictional and has no real-world value.
+> Current build: **Phase 2** — online season with real citizens (email sign-in, server-run market) plus an offline demo. Penn is fictional and has no real-world value.
+>
+> Play: https://tinymana.github.io/jot.os/play/
 
 ## Run it
 ```bash

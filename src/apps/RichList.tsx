@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ACHIEVEMENTS, formatCountdown, formatPenn, formatPct, leaderboard, rank, type LeaderRow } from '../engine';
+import { ACHIEVEMENTS, formatCountdown, formatPenn, formatPct, rank, type LeaderRow } from '../engine';
 import { useGame } from '../os/game';
 import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
@@ -16,10 +16,10 @@ type Tab = 'week' | 'friends' | 'records' | 'archive';
 type Metric = 'netWorth' | 'returnPct' | 'fame';
 
 export default function RichList({ sub }: AppProps) {
-  const { state, now, act } = useGame();
+  const { state, now, actions } = useGame();
   const nav = useNav();
   const tab: Tab = (['friends', 'records', 'archive'] as const).find((t) => t === sub[0]) ?? 'week';
-  useEffect(() => { act((s) => { if (s.player) s.player.tutorial.rich_list = true; }); }, []); // eslint-disable-line
+  useEffect(() => { actions.markTutorial('rich_list').catch(() => {}); }, []); // eslint-disable-line
   return (
     <div className="app-scroll" style={{ ...theme, background: 'var(--app-bg)' }}>
       <AppHeader title="Rich List" sub={<p className="note" style={{ padding: '0 18px', margin: '-6px 0 0' }}>Season {state.season.id} · ends in {formatCountdown(state.season.endMs - now)}</p>} />
@@ -56,7 +56,7 @@ function Board({ rows, metric }: { rows: LeaderRow[]; metric: Metric }) {
 }
 
 function Weekly() {
-  const { state } = useGame();
+  const { mode, leaderboard } = useGame();
   const [metric, setMetric] = useState<Metric>('netWorth');
   return (
     <>
@@ -65,25 +65,27 @@ function Weekly() {
           <button key={v} role="tab" className="chip" aria-selected={metric === v} onClick={() => setMetric(v)}>{l}</button>
         ))}
       </div>
-      <Board rows={leaderboard(state)} metric={metric} />
-      <p className="note" style={{ padding: '0 18px' }}>Local demo: rivals are simulated citizens following simple strategies; they never move the market. Online seasons rank real citizens who all started with the same capital. Late joiners are ranked from when they joined — no retroactive returns.</p>
+      <Board rows={leaderboard()} metric={metric} />
+      <p className="note" style={{ padding: '0 18px' }}>{mode === 'online'
+        ? 'Online season: real citizens, one shared market. Everyone started this week with the same capital; late joiners start fresh when they join — no retroactive returns.'
+        : 'Local demo: rivals are simulated citizens following simple strategies; they never move the market. Play online to compete with real citizens.'}</p>
     </>
   );
 }
 
 function Friends() {
-  const { state } = useGame();
+  const { mode, leaderboard } = useGame();
   return (
     <div className="section">
       <div className="card" style={{ marginBottom: 14 }}>
-        <strong>The Yacht Club</strong> <span className="pill demo">DEMO LEAGUE</span>
-        <p className="note">Private friend leagues with invite codes arrive with online accounts (Phase 3). Leagues share the global market. Here&rsquo;s a preview using the demo rivals.</p>
+        <strong>The Yacht Club</strong> <span className="pill demo">PREVIEW</span>
+        <p className="note">Private friend leagues with invite codes arrive in Phase 3 and share the global market. {mode === 'online' ? 'For now, here is everyone in this week’s online season.' : 'Here’s a preview using the demo rivals.'}</p>
         <div style={{ display: 'flex', gap: 8 }}>
           <input className="input" disabled value="Invite code: available online" aria-label="Invite code (not available in local demo)" />
           <button className="btn small" disabled>Join</button>
         </div>
       </div>
-      <Board rows={leaderboard(state).filter((r) => r.isPlayer || ['rv_max', 'rv_duchess', 'rv_yolanda'].includes(r.id))} metric="netWorth" />
+      <Board rows={mode === 'online' ? leaderboard() : leaderboard().filter((r) => r.isPlayer || ['rv_max', 'rv_duchess', 'rv_yolanda'].includes(r.id))} metric="netWorth" />
     </div>
   );
 }

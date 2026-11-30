@@ -22,7 +22,9 @@ export default function Bank(_: AppProps) {
   const p = state.player!;
   const acct = cashAccount(p.id);
   const nw = playerNetWorth(state);
-  const audit = useMemo(() => reconcile(state.ledger), [state.ledger.seq]); // eslint-disable-line
+  // Online, only the server can audit the full journal; locally we rebuild it here.
+  const localAudit = useMemo(() => reconcile(state.ledger), [state.ledger.seq]); // eslint-disable-line
+  const audit = state.remote?.audit ?? localAudit;
   const txs = state.ledger.txs.filter((t) => t.entries.some((e) => e.account === acct)).slice().reverse();
   const byDay = new Map<string, LedgerTx[]>();
   for (const t of txs) {

@@ -1,37 +1,87 @@
 import { useEffect, useState } from 'react';
+import { hasOnlineHint } from '../online/client';
 import { BriefingPanel, TapePanel } from './Companion';
-import { GameProvider, prefs, useGame } from './game';
+import { GameProvider, prefs, useGame, type Mode } from './game';
 import { NavProvider } from './nav';
 import { Onboarding } from './Onboarding';
 import { Shell } from './Shell';
 import { Splash, type SplashStyle } from './Splash';
 import { Title } from './Title';
+import { PennEmblem } from '../ui/Icons';
 
 type Stage = 'splash' | 'title' | 'onboard' | 'os';
 
-function Phone() {
-  const { state } = useGame();
-  const splashStyle = prefs.get<SplashStyle>('splash', 'orbit');
-  const [stage, setStage] = useState<Stage>(splashStyle === 'off' ? (state.player ? 'os' : 'title') : 'splash');
-  useEffect(() => { if (!state.player && stage === 'os') setStage('title'); }, [state.player, stage]);
-  const s = state.player?.settings;
-  const motion = s?.reducedMotion === 'on' ? 'reduce-motion' : s?.reducedMotion === 'off' ? '' : 'motion-system';
+function Connecting({ text, error, onRetryDemo }: { text: string; error?: string; onRetryDemo?: () => void }) {
   return (
-    <div className="phone">
-      <div className={`screen ${motion}`} style={{ ['--text-scale' as string]: s?.textScale ?? 1 }}>
-        <div className="notch" aria-hidden="true" />
-        {stage === 'splash' && splashStyle !== 'off' && <Splash style={splashStyle} onDone={() => setStage(state.player ? 'os' : 'title')} />}
-        {stage === 'title' && <Title onCitizen={() => setStage('onboard')} />}
-        {stage === 'onboard' && <Onboarding onDone={() => { window.location.hash = '/'; setStage('os'); }} onCancel={() => setStage('title')} />}
-        {stage === 'os' && state.player && <Shell />}
+    <div className="connecting" role="status">
+      <div>
+        <PennEmblem size={56} />
+        <p style={{ fontFamily: 'var(--font-serif)', fontSize: 22, margin: '12px 0 6px' }}>{text}</p>
+        {error && <p className="note" style={{ color: 'var(--down)' }}>{error}</p>}
+        {onRetryDemo && <button className="link-btn" onClick={onRetryDemo}>Play the offline demo instead</button>}
       </div>
     </div>
   );
 }
 
+function Phone() {
+  const { state, mode, online, intent, switchMode } = useGame();
+  const splashStyle = prefs.get<SplashStyle>('splash', 'orbit');
+  const skipSplash = splashStyle === 'off' || intent !== undefined;
+  const [stage, setStage] = useState<Stage>(() => {
+    if (!skipSplash) return 'splash';
+    if (mode === 'local' && intent === 'demo') return state.player ? 'os' : 'onboard';
+    return state.player ? 'os' : 'title';
+  });
+  const s = state.player?.settings;
+  const motion = s?.reducedMotion === 'on' ? 'reduce-motion' : s?.reducedMotion === 'off' ? '' : 'motion-system';
+
+  // Online: once signed in, the server decides whether we still need onboarding.
+  useEffect(() => {
+    if (mode !== 'online' || stage === 'splash' || !online) return;
+    if (online.status === 'signedOut' && stage !== 'title') setStage('title');
+    if (online.status === 'signedIn' && online.ready) {
+      if (online.profileMissing && stage !== 'onboard') setStage('onboard');
+      if (state.player && stage === 'title') setStage('os');
+    }
+  }, [mode, online, stage, state.player]);
+  useEffect(() => { if (mode === 'local' && !state.player && stage === 'os') setStage('title'); }, [mode, state.player, stage]);
+
+  let content;
+  if (stage === 'splash') {
+    content = <Splash style={splashStyle as Exclude<SplashStyle, 'off'>} onDone={() => setStage(state.player ? 'os' : 'title')} />;
+  } else if (mode === 'online' && online && online.status === 'loading') {
+    content = <Connecting text="Connecting to the Republic…" />;
+  } else if (mode === 'online' && online && online.status === 'signedIn' && !online.ready) {
+    content = <Connecting text="Opening your accounts…" error={online.error} onRetryDemo={online.error ? () => switchMode('local', 'demo') : undefined} />;
+  } else if (stage === 'title' || (mode === 'online' && online?.status === 'signedOut')) {
+    content = <Title onLocalDemo={() => setStage('onboard')} />;
+  } else if (stage === 'onboard') {
+    content = <Onboarding onDone={() => { window.location.hash = '/'; setStage('os'); }} onCancel={() => setStage('title')} />;
+  } else if (state.player) {
+    content = <Shell />;
+  } else {
+    content = <Connecting text="Opening your accounts…" error={online?.error} />;
+  }
+
+  return (
+    <div className="phone">
+      <div className={`screen ${motion}`} style={{ ['--text-scale' as string]: s?.textScale ?? 1 }}>
+        <div className="notch" aria-hidden="true" />
+        {content}
+      </div>
+    </div>
+  );
+}
+
+function initialMode(): Mode {
+  if (hasOnlineHint()) return 'online';
+  return prefs.get<Mode>('mode', 'local');
+}
+
 export function App() {
   return (
-    <GameProvider>
+    <GameProvider initialMode={initialMode()}>
       <NavProvider>
         <main className="stage">
           <div className="companion left"><BriefingPanel /></div>

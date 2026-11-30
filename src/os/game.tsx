@@ -1,42 +1,97 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { advance, createGame, deserialize, serialize, type GameState } from '../engine';
+import {
+  advance, createGame, deserialize, forceEndSeasonForDemo, leaderboard as localLeaderboard, markArticleRead, placeOrder,
+  purchaseItem, registerCitizen, resellItem, sanitizeName, serialize, toggleEquip, toggleWatch,
+  type Avatar, type GameState, type InventoryItem, type LeaderRow, type Minor, type OrderRequest, type OrderResult,
+  type PlayerSettings, type StoreResult,
+} from '../engine';
+import { rpc, supabase } from '../online/client';
+import { applyLeaderboard, applyMe, applySnapshot, emptyMirror, type Me, type Snapshot } from '../online/mirror';
 
-/**
- * LOCAL DEMO persistence + clock. The real game will run the same engine server-side (Phase 2);
- * here the browser is the "server", so this mode is clearly labelled noncompetitive.
- */
-const STORAGE_KEY = 'jotos.local.v1';
+export type Mode = 'local' | 'online';
+/** Why the mode was switched: open the sign-in form, or jump straight into the offline demo. */
+export type Intent = 'signin' | 'demo';
 
+/** Every state change goes through these. Local mode runs the engine in the browser; online mode calls the server. */
+export interface Actions {
+  register(displayName: string, avatar: Avatar): Promise<{ ok: boolean; error?: string }>;
+  placeOrder(req: OrderRequest): Promise<OrderResult>;
+  buyItem(itemId: string, key: string): Promise<StoreResult<InventoryItem>>;
+  sellItem(instanceId: string, key: string): Promise<StoreResult<Minor>>;
+  toggleEquip(instanceId: string): Promise<void>;
+  markRead(articleId: string): Promise<void>;
+  toggleWatch(ticker: string): Promise<void>;
+  updateSettings(patch: Partial<PlayerSettings>): Promise<void>;
+  updateProfile(patch: { displayName?: string; avatar?: Avatar; activeTitle?: string }): Promise<{ ok: boolean; error?: string }>;
+  markTutorial(key: 'rich_list'): Promise<void>;
+  markNotificationsRead(): Promise<void>;
+  /** Local: erase this browser's data. Online: sign out. */
+  reset(): Promise<void>;
+  /** Local demo only. */
+  setTickMs?(ms: number): void;
+  forceEndSeason?(): void;
+}
+
+export interface OnlineInfo {
+  status: 'loading' | 'signedOut' | 'signedIn';
+  ready: boolean;
+  profileMissing: boolean;
+  email?: string;
+  error?: string;
+  sendLink(email: string): Promise<{ ok: boolean; message: string }>;
+}
+
+interface GameCtx {
+  mode: Mode;
+  state: GameState;
+  version: number;
+  now: number;
+  actions: Actions;
+  leaderboard(): LeaderRow[];
+  online?: OnlineInfo;
+  switchMode(mode: Mode, intent?: Intent): void;
+  intent?: Intent;
+}
+
+const Ctx = createContext<GameCtx | null>(null);
+
+// ---------------------------------------------------------------- storage helpers
 function safeGet(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
 function safeSet(key: string, v: string) { try { localStorage.setItem(key, v); } catch { /* storage unavailable: play continues in memory */ } }
 function safeRemove(key: string) { try { localStorage.removeItem(key); } catch { /* ignore */ } }
+
+/** Per-device UI preferences that exist before a citizen does. */
+export const prefs = {
+  get<T>(key: string, fallback: T): T {
+    const raw = safeGet(`jotos.pref.${key}`);
+    if (raw === null) return fallback;
+    try { return JSON.parse(raw) as T; } catch { return fallback; }
+  },
+  set(key: string, v: unknown) { safeSet(`jotos.pref.${key}`, JSON.stringify(v)); },
+};
+
+export function idemKey(prefix: string) {
+  try { return `${prefix}-${crypto.randomUUID()}`; } catch { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
+}
+
+// ---------------------------------------------------------------- local (offline demo)
+const STORAGE_KEY = 'jotos.local.v1';
 
 function randomSeed(): number {
   try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch { return (Date.now() % 2 ** 31) ^ 0x5bd1e995; }
 }
 
-function boot(): GameState {
+function bootLocal(): GameState {
   const saved = safeGet(STORAGE_KEY);
   const restored = saved ? deserialize(saved) : null;
   const state = restored ?? createGame(randomSeed(), Date.now());
-  advance(state, Date.now()); // offline catch-up
+  advance(state, Date.now());
   return state;
 }
 
-interface GameCtx {
-  state: GameState;
-  version: number;
-  now: number;
-  /** Run an engine action with the current time, then re-render and persist. */
-  act: <T>(fn: (s: GameState, now: number) => T) => T;
-  reset: () => void;
-}
-
-const Ctx = createContext<GameCtx | null>(null);
-
-export function GameProvider({ children }: { children: ReactNode }) {
+function LocalProvider({ children, switchMode, intent }: { children: ReactNode; switchMode: GameCtx['switchMode']; intent?: Intent }) {
   const ref = useRef<GameState>(null as unknown as GameState);
-  if (!ref.current) ref.current = boot();
+  if (!ref.current) ref.current = bootLocal();
   const [version, setVersion] = useState(0);
   const [now, setNow] = useState(Date.now());
   const saveTimer = useRef<number | undefined>(undefined);
@@ -67,32 +122,242 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return out;
   }, [persist]);
 
-  const reset = useCallback(() => {
-    safeRemove(STORAGE_KEY);
-    ref.current = createGame(randomSeed(), Date.now());
-    setVersion((v) => v + 1);
+  const actions = useMemo<Actions>(() => ({
+    async register(displayName, avatar) {
+      if (!sanitizeName(displayName)) return { ok: false, error: 'invalid_name' };
+      act((s, t) => registerCitizen(s, { displayName, avatar }, t));
+      return { ok: true };
+    },
+    async placeOrder(req) { return act((s, t) => placeOrder(s, req, t)); },
+    async buyItem(itemId, key) { return act((s, t) => purchaseItem(s, itemId, key, t)); },
+    async sellItem(instanceId, key) { return act((s, t) => resellItem(s, instanceId, key, t)); },
+    async toggleEquip(instanceId) { act((s) => { toggleEquip(s, instanceId); }); },
+    async markRead(articleId) { act((s, t) => markArticleRead(s, articleId, t)); },
+    async toggleWatch(ticker) { act((s) => toggleWatch(s, ticker)); },
+    async updateSettings(patch) { act((s) => { if (s.player) Object.assign(s.player.settings, patch); }); },
+    async updateProfile(patch) {
+      const name = patch.displayName !== undefined ? sanitizeName(patch.displayName) : null;
+      if (patch.displayName !== undefined && !name) return { ok: false, error: 'invalid_name' };
+      act((s) => {
+        if (!s.player) return;
+        if (name) s.player.displayName = name;
+        if (patch.avatar) s.player.avatar = patch.avatar;
+        if (patch.activeTitle && s.player.titles.includes(patch.activeTitle)) s.player.activeTitle = patch.activeTitle;
+      });
+      return { ok: true };
+    },
+    async markTutorial(key) { act((s) => { if (s.player) s.player.tutorial[key] = true; }); },
+    async markNotificationsRead() { act((s) => s.notifications.forEach((n) => { n.read = true; })); },
+    async reset() {
+      safeRemove(STORAGE_KEY);
+      ref.current = createGame(randomSeed(), Date.now());
+      setVersion((v) => v + 1);
+    },
+    setTickMs(ms) { act((s) => { s.config.tickMs = ms; }); },
+    forceEndSeason() { act((s, t) => forceEndSeasonForDemo(s, t)); },
+  }), [act]);
+
+  const value = useMemo<GameCtx>(() => ({
+    mode: 'local', state: ref.current, version, now, actions, switchMode, intent,
+    leaderboard: () => localLeaderboard(ref.current),
+  }), [version, now, actions, switchMode, intent]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+// ---------------------------------------------------------------- online (Phase 2)
+const SNAPSHOT_MS = 5_000;
+const ME_MS = 20_000;
+const BOARD_MS = 30_000;
+
+function OnlineProvider({ children, switchMode, intent }: { children: ReactNode; switchMode: GameCtx['switchMode']; intent?: Intent }) {
+  const ref = useRef<GameState>(emptyMirror());
+  const [version, setVersion] = useState(0);
+  const [clock, setClock] = useState(Date.now());
+  const [status, setStatus] = useState<OnlineInfo['status']>('loading');
+  const [ready, setReady] = useState(false);
+  const [profileMissing, setProfileMissing] = useState(false);
+  const [email, setEmail] = useState<string | undefined>();
+  const [error, setError] = useState<string | undefined>();
+  const loadedTick = useRef(-1);
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
+
+  const refreshSnapshot = useCallback(async () => {
+    const snap = await rpc<Snapshot>('jotos_snapshot', { p_since_tick: loadedTick.current });
+    if (!snap.ready) { setError('The Jottonia market is starting up. Try again in a minute.'); return false; }
+    const changed = snap.tick !== loadedTick.current;
+    applySnapshot(ref.current, snap);
+    loadedTick.current = snap.tick;
+    bump();
+    return changed;
+  }, [bump]);
+
+  const refreshMe = useCallback(async () => {
+    const me = await rpc<Me>('jotos_me');
+    setProfileMissing(me.signedIn && !me.profile);
+    applyMe(ref.current, me);
+    bump();
+  }, [bump]);
+
+  const refreshBoard = useCallback(async () => {
+    applyLeaderboard(ref.current, await rpc<LeaderRow[]>('jotos_leaderboard'));
+    bump();
+  }, [bump]);
+
+  const loadAll = useCallback(async () => {
+    try {
+      await refreshSnapshot();
+      await refreshMe();
+      await refreshBoard();
+      setError(undefined);
+      setReady(true);
+    } catch (e) { setError((e as Error).message); }
+  }, [refreshSnapshot, refreshMe, refreshBoard]);
+
+  // auth lifecycle
+  useEffect(() => {
+    const sb = supabase();
+    let alive = true;
+    sb.auth.getSession().then(({ data }) => {
+      if (!alive) return;
+      setStatus(data.session ? 'signedIn' : 'signedOut');
+      setEmail(data.session?.user.email ?? undefined);
+    });
+    const { data: sub } = sb.auth.onAuthStateChange((_ev, session) => {
+      setStatus(session ? 'signedIn' : 'signedOut');
+      setEmail(session?.user.email ?? undefined);
+      if (session && window.location.search.includes('code=')) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      }
+    });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
   }, []);
 
-  const value = useMemo(() => ({ state: ref.current, version, now, act, reset }), [version, now, act, reset]);
+  // polling while signed in
+  useEffect(() => {
+    if (status !== 'signedIn') return;
+    loadAll();
+    let lastMe = Date.now();
+    let lastBoard = Date.now();
+    const id = window.setInterval(async () => {
+      try {
+        const changed = await refreshSnapshot();
+        const t = Date.now();
+        if (changed || t - lastMe > ME_MS) { lastMe = t; await refreshMe(); }
+        if (t - lastBoard > BOARD_MS) { lastBoard = t; await refreshBoard(); }
+        setError(undefined);
+      } catch (e) { setError((e as Error).message); }
+    }, SNAPSHOT_MS);
+    return () => window.clearInterval(id);
+  }, [status, loadAll, refreshSnapshot, refreshMe, refreshBoard]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const afterTrade = useCallback(async () => { await refreshMe(); refreshBoard().catch(() => {}); }, [refreshMe, refreshBoard]);
+
+  const actions = useMemo<Actions>(() => ({
+    async register(displayName, avatar) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_register', { p_display_name: displayName, p_avatar: avatar });
+      if (r.ok) { await refreshMe(); refreshBoard().catch(() => {}); }
+      return r;
+    },
+    async placeOrder(req) {
+      const r = await rpc<OrderResult>('jotos_place_order', {
+        p_ticker: req.ticker, p_side: req.side, p_qty: req.qty, p_key: req.idempotencyKey, p_expected_tick: req.expectedTick,
+      });
+      if (r.ok) {
+        if (r.execution.realizedPnl == null) delete (r.execution as { realizedPnl?: number }).realizedPnl;
+        await afterTrade();
+      } else if (r.error === 'stale_quote') await refreshSnapshot();
+      return r;
+    },
+    async buyItem(itemId, key) {
+      const r = await rpc<StoreResult<InventoryItem>>('jotos_buy_item', { p_item: itemId, p_key: key });
+      if (r.ok) await afterTrade();
+      return r;
+    },
+    async sellItem(instanceId, key) {
+      const r = await rpc<StoreResult<Minor>>('jotos_sell_item', { p_instance: instanceId, p_key: key });
+      if (r.ok) await afterTrade();
+      return r;
+    },
+    async toggleEquip(instanceId) { await rpc('jotos_toggle_equip', { p_instance: instanceId }); await refreshMe(); },
+    async markRead(articleId) {
+      const p = ref.current.player;
+      if (!p || p.readArticles.includes(articleId)) return;
+      p.readArticles.unshift(articleId); p.tutorial.read_news = true; bump();
+      await rpc('jotos_mark_read', { p_article: articleId });
+      refreshMe().catch(() => {});
+    },
+    async toggleWatch(ticker) {
+      const p = ref.current.player;
+      if (!p) return;
+      p.watchlist = p.watchlist.includes(ticker) ? p.watchlist.filter((t) => t !== ticker) : [...p.watchlist, ticker];
+      bump();
+      await rpc('jotos_update_profile', { p_patch: { watchlist: p.watchlist } });
+    },
+    async updateSettings(patch) {
+      const p = ref.current.player;
+      if (p) { Object.assign(p.settings, patch); bump(); }
+      await rpc('jotos_update_profile', { p_patch: { settings: patch } });
+    },
+    async updateProfile(patch) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_update_profile', { p_patch: patch });
+      await refreshMe();
+      return r;
+    },
+    async markTutorial(key) {
+      const p = ref.current.player;
+      if (!p || p.tutorial[key]) return;
+      p.tutorial[key] = true; bump();
+      await rpc('jotos_update_profile', { p_patch: { tutorial: { [key]: true } } });
+    },
+    async markNotificationsRead() {
+      if (!ref.current.notifications.some((n) => !n.read)) return;
+      ref.current.notifications.forEach((n) => { n.read = true; }); bump();
+      await rpc('jotos_mark_notifications_read');
+    },
+    async reset() {
+      await supabase().auth.signOut();
+      ref.current = emptyMirror();
+      loadedTick.current = -1;
+      setReady(false);
+      bump();
+    },
+  }), [refreshMe, refreshBoard, refreshSnapshot, afterTrade, bump]);
+
+  const online = useMemo<OnlineInfo>(() => ({
+    status, ready, profileMissing, email, error,
+    async sendLink(addr: string) {
+      const redirect = `${window.location.origin}${window.location.pathname}`;
+      const { error: err } = await supabase().auth.signInWithOtp({ email: addr.trim(), options: { emailRedirectTo: redirect, shouldCreateUser: true } });
+      if (err) return { ok: false, message: err.message };
+      return { ok: true, message: `Check ${addr.trim()} for your sign-in link. Open it on this device.` };
+    },
+  }), [status, ready, profileMissing, email, error]);
+
+  const offset = ref.current.remote?.serverOffsetMs ?? 0;
+  const value = useMemo<GameCtx>(() => ({
+    mode: 'online', state: ref.current, version, now: clock + offset, actions, online, switchMode, intent,
+    leaderboard: () => ref.current.remote?.leaderboard ?? [],
+  }), [version, clock, offset, actions, online, switchMode, intent]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+// ---------------------------------------------------------------- root
+export function GameProvider({ initialMode, children }: { initialMode: Mode; children: ReactNode }) {
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [intent, setIntent] = useState<Intent | undefined>();
+  const switchMode = useCallback((m: Mode, i?: Intent) => { prefs.set('mode', m); setIntent(i); setMode(m); }, []);
+  return mode === 'online'
+    ? <OnlineProvider key="online" switchMode={switchMode} intent={intent}>{children}</OnlineProvider>
+    : <LocalProvider key="local" switchMode={switchMode} intent={intent}>{children}</LocalProvider>;
 }
 
 export function useGame(): GameCtx {
   const c = useContext(Ctx);
   if (!c) throw new Error('useGame outside GameProvider');
   return c;
-}
-
-/** Per-device UI preferences that exist before a citizen does. */
-export const prefs = {
-  get<T>(key: string, fallback: T): T {
-    const raw = safeGet(`jotos.pref.${key}`);
-    if (raw === null) return fallback;
-    try { return JSON.parse(raw) as T; } catch { return fallback; }
-  },
-  set(key: string, v: unknown) { safeSet(`jotos.pref.${key}`, JSON.stringify(v)); },
-};
-
-export function idemKey(prefix: string) {
-  try { return `${prefix}-${crypto.randomUUID()}`; } catch { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
 }

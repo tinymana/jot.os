@@ -73,7 +73,7 @@ export function Site() {
                 <a className="btn-gold" href="play/">Play the demo</a>
                 <a className="btn-ghost" href="#notes">Read the dev notes</a>
               </div>
-              <p className="fine">Local demo · noncompetitive · Penn is fictional and has no real-world value.</p>
+              <p className="fine">Online season now open · sign in with email · Penn is fictional and has no real-world value.</p>
             </div>
           </section>
 

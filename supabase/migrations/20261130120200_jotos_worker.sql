@@ -75,7 +75,6 @@ end $$;
 -- Close the current season at its cutoff: rank, archive, trophies, destroy leftover cash, open the next season.
 create function jotos.rollover(p_next jsonb) returns jsonb language plpgsql set search_path = '' as $$
 declare w jotos.world%rowtype; v_old jotos.seasons%rowtype; r record; v_field int; v_trophies text[]; v_start bigint;
-        v_top_fame int;
 begin
   select * into w from jotos.world where id = 1;
   select * into v_old from jotos.seasons where id = w.season_id;
@@ -86,7 +85,6 @@ begin
   end;
   v_start := (w.config->>'startingCash')::bigint;
   select count(*) into v_field from jotos.accounts where season_id = v_old.id;
-  select coalesce(max(fame), 0) into v_top_fame from jotos.accounts where season_id = v_old.id;
 
   for r in
     select a.*, p.display_name, jotos.net_worth(a.id) as nw,

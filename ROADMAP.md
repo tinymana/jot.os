@@ -19,14 +19,16 @@ Each phase ends with a milestone report and an approval gate.
 - [x] 54 unit/integration tests, E2E smoke with screenshots, balance harness
 - [ ] Creative-director playtest & feedback
 
-## Phase 2 — Online Republic (not started; needs approval & budget)
-- [ ] Provision Supabase dev/staging/prod (approval required)
-- [ ] Migrations from `docs/schema-draft.sql`, generated types, RLS policies
-- [ ] Market worker (60 s ticks) with unique job keys; realtime latest-tick channel
-- [ ] Transactional RPCs: place_order, buy_item, sell_item; idempotency
-- [ ] Magic-link auth; guest tutorial stays local
-- [ ] Season rollover job + archive; accelerated test clock
-- [ ] Integration tests: two accounts in one market, concurrency, cross-account access, worker downtime, DST rollover with orders in flight
+## Phase 2 — Online Republic ✅ (awaiting review)
+- [x] Supabase free tier (project `tiny-mana-jams`, private `jotos` schema) — single environment for now
+- [x] Migrations in `supabase/migrations/`; tables locked (RLS, no grants); all access via `jotos_*` functions
+- [x] Market worker Edge Function (`jotos-tick`) every minute via pg_cron; optimistic concurrency + unique job keys; bounded catch-up
+- [x] Transactional RPCs: place_order, buy_item, sell_item, toggle_equip, register, profile, read/notifications; idempotency keys
+- [x] Magic-link sign-in; offline demo kept
+- [x] Season rollover with hard cutoff guard, archive, trophies, cash destruction, lazy new-season accounts
+- [x] Tests: worker parity with engine, SQL two-account scenario, rollover/dividend/news in rolled-back transactions, online two-citizen browser E2E
+- [ ] Separate staging/production projects (blocked by free-tier project limit)
+- [ ] Realtime push instead of polling; concurrency load test; DST rollover with orders in flight against the live worker
 
 ## Phase 3 — Balance, leagues & hardening
 - [ ] 50 companies, 100 goods; balance across thousands of seasons

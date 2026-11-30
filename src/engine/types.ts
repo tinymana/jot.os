@@ -225,6 +225,19 @@ export interface AppNotification {
   read: boolean;
 }
 
+export interface LeaderRow {
+  id: string; name: string; isPlayer: boolean; isDemo: boolean; avatar: Avatar;
+  netWorth: Minor; returnPct: number; fame: number; blurb?: string; title?: string | null;
+}
+
+/** Online mode only: values the server publishes so the client never needs the secret seed. */
+export interface RemoteData {
+  earnings: Record<string, number>;
+  leaderboard: LeaderRow[];
+  audit: { ok: boolean; journal?: number; cached?: number };
+  serverOffsetMs: number;
+}
+
 export interface GameState {
   schema: 1;
   seed: number;
@@ -240,4 +253,5 @@ export interface GameState {
   notifications: AppNotification[];
   idempotency: Record<string, { at: number; result: unknown }>;
   idSeq: number;
+  remote?: RemoteData;
 }
