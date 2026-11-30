@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0] — 2026-11-30 — Phase 3 (part 1)
+### Added
+- **Friend leagues** (online): create a league, share a 6-character invite code or link, private standings, leave/ownership hand-off, empty leagues auto-removed.
+- **Price alerts**: one-shot "rises to / falls to" alerts per stock (up to 10), in the offline demo and on the server.
+- **Season reminder**: a single factual notification 24 h before the Sunday cutoff (can be turned off).
+- **12 new companies** (24 total) — IPO'd into the live market with Times stories; no invented history.
+- **20 new luxury goods** (40 total), from a JotWatch to a mountain castle.
+- **Rate limits** on the server: 30 order fills and 20 store actions per citizen per minute.
+### Changed
+- **Economy 0.2.0 balance:** zero-mean unscheduled company news and symmetric macro stories (new "Luxury Tax" story). Average weekly return for a diversified holder fell from ~+2.9% to ~+1.3%.
+- Start screen: Neon art is the default until the supplied lock-screen art file is added; the lock screen then becomes the default automatically, with a live clock and date.
+- Robin U only lists companies that are actually trading, so the app can't crash on a not-yet-listed ticker.
+
 ## [0.2.2] — 2026-11-30
 ### Added
 - **Lock screen** is the new start screen: swipe up to unlock (tap, Enter, Space or ↑ also work). Uses supplied art from `src/assets/lockscreen.(webp|png|jpg)` when present; otherwise an original CSS/SVG rendition of the scene.

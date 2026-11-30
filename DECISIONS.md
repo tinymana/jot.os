@@ -44,6 +44,12 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | P-020 | Client refresh | Poll market every 5 s, citizen state every 20 s or on new tick, leaderboard every 30 s (no Realtime yet) | Realtime channel later if needed. |
 | P-021 | Worker code delivery | Edge Function entry imports the bundled worker from GitHub raw, **pinned to a commit SHA** | Avoids hand-copying the bundle; redeploy to change the pin. |
 
+| P-022 | Balance tuning (economy 0.2.0) | Company event weights: flop 17 / contract 17 (was 14/20); macro stories 3 up / 3 down (added Luxury Tax) | Diversified weekly mean ≈ +1.3% (was ≈ +2.9%); not an approved-rule change (A-008 untouched) |
+| P-023 | New listings | New companies IPO at reference price into the running market with a news story; history starts at IPO | Consistent with "never fabricate history" |
+| P-024 | League limits | 3–30 char names, 6-char invite codes, ≤50 members per league, ≤10 leagues per citizen; ranked by this week's net worth | Leagues share the global market |
+| P-025 | Rate limits | 30 fills / 20 store actions per citizen per minute | Anti-spam; tune with load testing |
+| P-026 | Price alerts | One-shot, ≤10 per citizen, evaluated each tick on mid price | Persist across seasons until triggered or removed |
+
 ## Creative-director requests (2026-11-30)
 | ID | Request | Implemented as |
 |---|---|---|

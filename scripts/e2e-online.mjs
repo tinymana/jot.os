@@ -132,6 +132,42 @@ try {
     await shot(a.page, '43-online-bank');
   });
 
+  let code;
+  current = a.page;
+  await step('A: creates a friend league and gets an invite code', async () => {
+    await a.page.goto(`${BASE}play/#/app/richlist/friends`);
+    await a.page.getByLabel('League name').fill('E2E Yacht Club');
+    await a.page.getByRole('button', { name: 'Create' }).click();
+    await a.page.getByText(/is ready — share the invite code/).waitFor({ timeout: 20000 });
+    const label = await a.page.locator('.phone [aria-label^="Invite code"]').first().getAttribute('aria-label');
+    code = label.replace('Invite code', '').replace(/\s/g, '');
+    if (!/^[A-Z0-9]{6}$/.test(code)) throw new Error(`bad invite code ${code}`);
+    await shot(a.page, '44-online-league-created');
+  });
+  current = b.page;
+  await step('B: opens the invite link and joins the league', async () => {
+    await b.page.goto(`${BASE}play/#/app/richlist/join/${code}`);
+    await b.page.reload();
+    const input = b.page.getByLabel('Invite code', { exact: true });
+    await input.waitFor({ timeout: 20000 });
+    if ((await input.inputValue()) !== code) throw new Error('invite code not prefilled from link');
+    await b.page.getByRole('button', { name: 'Join', exact: true }).click();
+    await b.page.getByText('Welcome to E2E Yacht Club!').waitFor({ timeout: 20000 });
+    await b.page.locator('.phone').getByText(nameA).first().waitFor();
+    await shot(b.page, '45-online-league-joined');
+  });
+  current = a.page;
+  await step('A: sees B in the league and sets a price alert on the server', async () => {
+    await a.page.reload();
+    await a.page.locator('.phone').getByText(nameB).first().waitFor({ timeout: 40000 });
+    await a.page.goto(`${BASE}play/#/app/robinu/stock/HIVE`);
+    await a.page.getByRole('button', { name: /Price alerts for HIVE/ }).click();
+    await a.page.getByRole('button', { name: 'Set alert' }).click();
+    await a.page.getByText(/Alert set: HIVE/).waitFor({ timeout: 20000 });
+    await a.page.getByText('Active alerts').waitFor();
+    await shot(a.page, '46-online-price-alert');
+  });
+
   await step('both citizens see the same server market tick', async () => {
     const snap = async () => (await (await fetch(`${URL}/rest/v1/rpc/jotos_snapshot`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_since_tick: 999999999 }) })).json());
     const s = await snap();

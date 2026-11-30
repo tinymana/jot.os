@@ -97,7 +97,7 @@ function Friends({ joinCode }: { joinCode?: string }) {
     setBusy(true); setMsg(null);
     try {
       const r = await fn();
-      if (r.ok && r.league) { setSel(r.league.id); setMsg({ ok: true, text: okText(r.league.name) }); prefs.set(PENDING_INVITE, ''); }
+      if (r.ok && r.league) { setSel(r.league.id); setMsg({ ok: true, text: okText(r.league.name) }); prefs.set(PENDING_INVITE, ''); setCode(''); }
       else setMsg({ ok: false, text: ERR[r.error ?? ''] ?? 'Something went wrong.' });
     } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
   };

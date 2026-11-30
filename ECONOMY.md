@@ -1,6 +1,6 @@
 # JotOS — Economy & Simulation Rules
 
-> Economy version **0.1.0-proposed**. Every number below is a **configurable proposal** (see `src/engine/config.ts`), not an approved rule. Changing a value after approval requires a `DECISIONS.md` entry and a version bump.
+> Economy version **0.2.0** (Phase 3 balance pass; approved defaults in DECISIONS A-008 unchanged). Every number below is a **configurable proposal** (see `src/engine/config.ts`), not an approved rule. Changing a value after approval requires a `DECISIONS.md` entry and a version bump.
 
 ## 1. Money
 - Unit: **Penn (P)**. Stored as **integer minor units** (1 P = 100 minor, "centipenn"). `Number.isSafeInteger` is asserted on every ledger amount. No floating-point money anywhere.
@@ -99,6 +99,19 @@ The world advances deterministically from the last processed tick to *now* (catc
 | Contrarian (daily) | +1.5% | +1.4% | −11.8% | +18.1% | 56% | 35 |
 
 **Reading:** no strategy dominates; concentration wins the most weeks but has the worst tail; diversification is steadier. **Tuning notes:** average weekly drift (~+3%) is a little generous — consider trimming company drift or bull-regime drift; event frequency may need raising so news-driven trades matter more. The CI test (`balance.test.ts`) asserts no strategy wins every week, none is best >75% of the time, and weekly returns stay in a playable band.
+
+## 11b. Balance — economy 0.2.0 (`npm run balance -- 120`, 24 companies)
+
+| Strategy | Mean | Median | p5 | p95 | Win rate | Best-in-season |
+|---|---|---|---|---|---|---|
+| Cash | 0.0% | 0.0% | 0.0% | 0.0% | 0% | 19 |
+| Equal-weight hold | +1.3% | +1.2% | −7.4% | +12.4% | 60% | 6 |
+| Single random stock | +1.5% | +2.0% | −19.3% | +33.3% | 53% | 34 |
+| Momentum (daily) | −0.7% | −0.1% | −15.8% | +15.0% | 49% | 19 |
+| Dividend basket | +1.0% | +0.7% | −9.3% | +14.1% | 57% | 19 |
+| Contrarian (daily) | +0.1% | −1.6% | −14.0% | +19.8% | 42% | 23 |
+
+Changes: company event weights flop 17 / contract 17 (was 14 / 20); macro stories now three positive and three negative (added "Luxury Tax"). Result: the market no longer drifts up ~3% a week; losing weeks are common for every strategy; concentration still wins most often but with the widest tails.
 
 ## 12. Assumptions needing approval
 See `DECISIONS.md` (P-001 … P-012).

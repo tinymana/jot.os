@@ -30,9 +30,14 @@ Each phase ends with a milestone report and an approval gate.
 - [ ] Separate staging/production projects (blocked by free-tier project limit)
 - [ ] Realtime push instead of polling; concurrency load test; DST rollover with orders in flight against the live worker
 
-## Phase 3 — Balance, leagues & hardening
+## Phase 3 — Balance, leagues & hardening (in progress)
+- [x] 24 companies (IPO mechanism for new listings), 40 goods — toward 50 / 100
+- [x] Balance pass (economy 0.2.0) with 120-season report
+- [x] Friend leagues (invite codes & links)
+- [x] Price alerts and 24 h season reminder
+- [x] Server rate limits on orders and purchases
 - [ ] 50 companies, 100 goods; balance across thousands of seasons
-- [ ] Friend leagues (invite codes), notifications (price alerts, earnings, season end), optional web push with opt-in
+- [ ] Optional web push with explicit opt-in
 - [ ] Limit orders (if approved); depreciation/condition (if approved)
 - [ ] Accessibility audit on mobile Safari/Chrome; performance budget; moderation plan
 - [ ] Approval before any public deployment
