@@ -4,7 +4,7 @@
 |---|---|
 | `npm test` | 61 Vitest tests: engine (determinism, order math, idempotency, ledger, seasons/DST, store/fame), balance smoke, purity, **server worker parity** with the engine |
 | `npm run build && npm run e2e` | Offline demo in Chromium (phone + desktop) and the website; screenshots in `screenshots/` |
-| `npm run build && node scripts/e2e-online.mjs` | **Online**: two signed-in citizens in the live shared market (onboarding, trade, purchase, Rich List, server ledger audit) |
+| `npm run build && node scripts/e2e-online.mjs` | **Online**: two guest citizens in the live shared market (onboarding, trade, purchase, Rich List, server ledger audit, VIP List create/join via pass link, price alert). Clean up afterwards: `delete from auth.users where is_anonymous and id in (select id from jotos.profiles where display_name like 'Online %')` |
 | `npm run balance -- 200` | Strategy report over simulated seasons |
 
 ## Online E2E setup

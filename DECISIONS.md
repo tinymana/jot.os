@@ -58,6 +58,8 @@ Never silently change an approved rule; add a new entry that supersedes it.
 
 | C-003 | Friend hit "email rate limit exceeded" on sign-in | Guest play (anonymous auth, upgradeable to email); recommend custom SMTP for scale |
 
+| C-004 | "League sounds weird — make it more VIP List" | Player-facing rename: League → VIP List, invite code → VIP pass, Friends tab → VIP |
+
 ## Rejected
 | ID | Decision | Why |
 |---|---|---|

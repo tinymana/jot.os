@@ -25,7 +25,7 @@ export default function RichList({ sub }: AppProps) {
       <AppHeader title="Rich List" sub={<p className="note" style={{ padding: '0 18px', margin: '-6px 0 0' }}>Season {state.season.id} · ends in {formatCountdown(state.season.endMs - now)}</p>} />
       <div className="section">
         <Segmented label="Rich List view" value={tab} onChange={(v) => nav.go(v === 'week' ? '/app/richlist' : `/app/richlist/${v}`)}
-          options={[{ value: 'week', label: 'This Week' }, { value: 'friends', label: 'Friends' }, { value: 'records', label: 'Records' }, { value: 'archive', label: 'Hall' }]} />
+          options={[{ value: 'week', label: 'This Week' }, { value: 'friends', label: 'VIP' }, { value: 'records', label: 'Records' }, { value: 'archive', label: 'Hall' }]} />
       </div>
       {tab === 'week' && <Weekly />}
       {tab === 'friends' && <Friends joinCode={sub[0] === 'join' ? sub[1] : undefined} />}
@@ -90,8 +90,8 @@ function Friends({ joinCode }: { joinCode?: string }) {
   const [copied, setCopied] = useState(false);
   const active = leagues.find((l) => l.id === sel) ?? leagues[0];
   const ERR: Record<string, string> = {
-    not_found: 'No league has that code. Check it and try again.', full: 'That league is full (50 citizens).',
-    too_many: 'You can be in up to 10 leagues.', invalid_name: 'League names need 3–30 characters.', no_citizen: 'Finish your Citizen ID first.',
+    not_found: 'No VIP List has that pass. Check the code and try again.', full: 'That VIP List is full (50 members).',
+    too_many: 'You can be on up to 10 VIP Lists.', invalid_name: 'VIP List names need 3–30 characters.', no_citizen: 'Finish your Citizen ID first.',
   };
   const run = async (fn: () => Promise<{ ok: boolean; error?: string; league?: { id: string; name: string } }>, okText: (n: string) => string) => {
     setBusy(true); setMsg(null);
@@ -106,8 +106,8 @@ function Friends({ joinCode }: { joinCode?: string }) {
     return (
       <div className="section">
         <div className="card" style={{ marginBottom: 14 }}>
-          <strong>Friend leagues</strong> <span className="pill demo">ONLINE ONLY</span>
-          <p className="note">Create a private league, share the invite code and race your friends in the shared online market. Sign in from the title screen to play online. Here&rsquo;s a preview with the demo rivals.</p>
+          <strong>VIP Lists</strong> <span className="pill demo">ONLINE ONLY</span>
+          <p className="note">Start your own VIP List, send VIP passes to your friends and see who&rsquo;s really running Jottonia. Sign in or play as a guest from the title screen to go online. Here&rsquo;s a preview with the demo rivals.</p>
         </div>
         <Board rows={leaderboard().filter((r) => r.isPlayer || ['rv_max', 'rv_duchess', 'rv_yolanda'].includes(r.id))} metric="netWorth" />
       </div>
@@ -119,26 +119,26 @@ function Friends({ joinCode }: { joinCode?: string }) {
       {leagues.length > 0 && active && (
         <>
           {leagues.length > 1 && (
-            <div className="chips" role="tablist" aria-label="Your leagues" style={{ padding: 0, marginBottom: 10 }}>
+            <div className="chips" role="tablist" aria-label="Your VIP Lists" style={{ padding: 0, marginBottom: 10 }}>
               {leagues.map((l) => <button key={l.id} role="tab" className="chip" aria-selected={l.id === active.id} onClick={() => setSel(l.id)}>{l.name}</button>)}
             </div>
           )}
           <div className="card" style={{ marginBottom: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <strong style={{ fontSize: '1.1em' }}>{active.name}</strong>
-              <span className="note">{active.members.length} citizen{active.members.length === 1 ? '' : 's'}</span>
+              <span className="note">{active.members.length} VIP{active.members.length === 1 ? '' : 's'}</span>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
-              <span className="note">Invite code</span>
-              <strong className="num" style={{ letterSpacing: '0.2em', fontSize: '1.2em', color: 'var(--gold-400)' }} aria-label={`Invite code ${active.inviteCode.split('').join(' ')}`}>{active.inviteCode}</strong>
+              <span className="note">VIP pass</span>
+              <strong className="num" style={{ letterSpacing: '0.2em', fontSize: '1.2em', color: 'var(--gold-400)' }} aria-label={`VIP pass ${active.inviteCode.split('').join(' ')}`}>{active.inviteCode}</strong>
               <button className="btn small" onClick={async () => {
                 const link = inviteLink(active.inviteCode);
-                const text = `Join my JotOS league "${active.name}" — code ${active.inviteCode}`;
+                const text = `You're on my JotOS VIP List "${active.name}" — VIP pass ${active.inviteCode}`;
                 try {
-                  if (navigator.share) await navigator.share({ title: 'JotOS league invite', text, url: link });
+                  if (navigator.share) await navigator.share({ title: 'Your JotOS VIP pass', text, url: link });
                   else { await navigator.clipboard.writeText(`${text}\n${link}`); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }
                 } catch { /* share cancelled */ }
-              }}>{copied ? 'Copied!' : 'Share invite'}</button>
+              }}>{copied ? 'Copied!' : 'Send VIP pass'}</button>
             </div>
           </div>
           <ol className="list" style={{ padding: 0 }}>
@@ -155,26 +155,26 @@ function Friends({ joinCode }: { joinCode?: string }) {
             ))}
           </ol>
           <button className="btn small secondary" style={{ marginTop: 8 }} disabled={busy} onClick={async () => {
-            if (!window.confirm(`Leave ${active.name}?`)) return;
+            if (!window.confirm(`Leave the VIP List ${active.name}?`)) return;
             await actions.leaveLeague(active.id); setSel(null);
-          }}>Leave league</button>
-          <p className="note">Leagues share the global market. Everyone starts each week with the same capital — joining mid-week never gives you anyone else&rsquo;s returns.</p>
+          }}>Leave VIP List</button>
+          <p className="note">VIP Lists share the global market. Everyone starts each week with the same capital — joining mid-week never gives you anyone else&rsquo;s returns.</p>
         </>
       )}
 
       <div className="card" style={{ marginTop: 16 }}>
-        <strong>Join a league</strong>
-        <form style={{ display: 'flex', gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); run(() => actions.joinLeague(code), (n) => `Welcome to ${n}!`); }}>
-          <label htmlFor="league-code" className="sr-only">Invite code</label>
+        <strong>Get on a VIP List</strong>
+        <form style={{ display: 'flex', gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); run(() => actions.joinLeague(code), (n) => `You're on the list — welcome to ${n}!`); }}>
+          <label htmlFor="league-code" className="sr-only">VIP pass code</label>
           <input id="league-code" className="input num" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
             placeholder="ABC123" autoCapitalize="characters" autoComplete="off" style={{ letterSpacing: '0.2em' }} />
-          <button className="btn small" type="submit" disabled={busy || code.length !== 6}>Join</button>
+          <button className="btn small" type="submit" disabled={busy || code.length !== 6}>Get in</button>
         </form>
       </div>
       <div className="card" style={{ marginTop: 12 }}>
-        <strong>Start a league</strong>
-        <form style={{ display: 'flex', gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); run(() => actions.createLeague(name), (n) => `${n} is ready — share the invite code.`); setName(''); }}>
-          <label htmlFor="league-name" className="sr-only">League name</label>
+        <strong>Start a VIP List</strong>
+        <form style={{ display: 'flex', gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); run(() => actions.createLeague(name), (n) => `${n} is ready — send VIP passes to your friends.`); setName(''); }}>
+          <label htmlFor="league-name" className="sr-only">VIP List name</label>
           <input id="league-name" className="input" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="The Yacht Club" />
           <button className="btn small" type="submit" disabled={busy || name.trim().length < 3}>Create</button>
         </form>

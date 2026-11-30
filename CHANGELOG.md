@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.3] — 2026-11-30
+### Changed
+- "Friend leagues" are now **VIP Lists** everywhere players see them: the Rich List **VIP** tab, **VIP pass** codes, "Send VIP pass", "Get on a VIP List → Get in", and "New VIP" notifications. (Internal/database names unchanged.)
+
 ## [0.3.2] — 2026-11-30
 ### Added
 - **Play as guest** (online, no email): anonymous Supabase account; guests can attach an email later in Citizen ID to keep their citizen. Works once "Allow anonymous sign-ins" is enabled in Supabase.

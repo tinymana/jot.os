@@ -1,6 +1,6 @@
 /**
  * Online end-to-end test: two citizens, one shared server market.
- * Needs two pre-created test users (email+password) — see docs/TESTING.md.
+ * Uses two guest (anonymous) citizens by default, or email+password test users via JOTOS_E2E_A/B — see docs/TESTING.md.
  * Usage: npm run build && JOTOS_E2E_A="email:password" JOTOS_E2E_B="email:password" node scripts/e2e-online.mjs
  */
 import { createRequire } from 'node:module';
@@ -14,14 +14,15 @@ const KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_TLoH_YF
 const OUT = 'screenshots';
 mkdirSync(OUT, { recursive: true });
 const creds = (v) => { const i = v.indexOf(':'); return { email: v.slice(0, i), password: v.slice(i + 1) }; };
-const A = creds(process.env.JOTOS_E2E_A ?? '');
-const B = creds(process.env.JOTOS_E2E_B ?? '');
-if (!A.email || !B.email) { console.error('Set JOTOS_E2E_A and JOTOS_E2E_B'); process.exit(2); }
+// Without JOTOS_E2E_A/B the test signs in two *guest* (anonymous) citizens — the same path real friends use.
+const A = process.env.JOTOS_E2E_A ? creds(process.env.JOTOS_E2E_A) : null;
+const B = process.env.JOTOS_E2E_B ? creds(process.env.JOTOS_E2E_B) : null;
 
-async function session({ email, password }) {
-  const r = await fetch(`${URL}/auth/v1/token?grant_type=password`, {
-    method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }),
-  });
+async function session(c) {
+  const r = c
+    ? await fetch(`${URL}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(c) })
+    : await fetch(`${URL}/auth/v1/signup`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ data: {} }) });
+  const email = c?.email ?? 'guest';
   if (!r.ok) throw new Error(`sign-in failed for ${email}: ${r.status} ${await r.text()}`);
   return r.json();
 }
@@ -134,30 +135,30 @@ try {
 
   let code;
   current = a.page;
-  await step('A: creates a friend league and gets an invite code', async () => {
+  await step('A: starts a VIP List and gets a VIP pass', async () => {
     await a.page.goto(`${BASE}play/#/app/richlist/friends`);
-    await a.page.getByLabel('League name').fill('E2E Yacht Club');
+    await a.page.getByLabel('VIP List name').fill('E2E Yacht Club');
     await a.page.getByRole('button', { name: 'Create' }).click();
-    await a.page.getByText(/is ready — share the invite code/).waitFor({ timeout: 20000 });
-    const label = await a.page.locator('.phone [aria-label^="Invite code"]').first().getAttribute('aria-label');
-    code = label.replace('Invite code', '').replace(/\s/g, '');
+    await a.page.getByText(/is ready — send VIP passes/).waitFor({ timeout: 20000 });
+    const label = await a.page.locator('.phone [aria-label^="VIP pass "]').first().getAttribute('aria-label');
+    code = label.replace('VIP pass', '').replace(/\s/g, '');
     if (!/^[A-Z0-9]{6}$/.test(code)) throw new Error(`bad invite code ${code}`);
     await shot(a.page, '44-online-league-created');
   });
   current = b.page;
-  await step('B: opens the invite link and joins the league', async () => {
+  await step('B: opens the VIP pass link and gets on the list', async () => {
     await b.page.goto(`${BASE}play/#/app/richlist/join/${code}`);
     await b.page.reload();
-    const input = b.page.getByLabel('Invite code', { exact: true });
+    const input = b.page.getByLabel('VIP pass code', { exact: true });
     await input.waitFor({ timeout: 20000 });
     if ((await input.inputValue()) !== code) throw new Error('invite code not prefilled from link');
-    await b.page.getByRole('button', { name: 'Join', exact: true }).click();
-    await b.page.getByText('Welcome to E2E Yacht Club!').waitFor({ timeout: 20000 });
+    await b.page.getByRole('button', { name: 'Get in', exact: true }).click();
+    await b.page.getByText(/welcome to E2E Yacht Club!/).waitFor({ timeout: 20000 });
     await b.page.locator('.phone').getByText(nameA).first().waitFor();
     await shot(b.page, '45-online-league-joined');
   });
   current = a.page;
-  await step('A: sees B in the league and sets a price alert on the server', async () => {
+  await step('A: sees B on the VIP List and sets a price alert on the server', async () => {
     await a.page.reload();
     await a.page.locator('.phone').getByText(nameB).first().waitFor({ timeout: 40000 });
     await a.page.goto(`${BASE}play/#/app/robinu/stock/HIVE`);
