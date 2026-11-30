@@ -11,7 +11,7 @@ import { applyAllTime, applyAwards, applyHistory, applyLeaderboard, applyLeagues
 
 export type Mode = 'local' | 'online';
 /** Why the mode was switched: open the sign-in form, or jump straight into the offline demo. */
-export type Intent = 'signin' | 'demo';
+export type Intent = 'signin' | 'signup' | 'demo';
 
 /** Every state change goes through these. Local mode runs the engine in the browser; online mode calls the server. */
 export interface Actions {
@@ -49,10 +49,13 @@ export interface OnlineInfo {
   /** Signed in as a guest (anonymous account, no email yet). */
   isGuest: boolean;
   error?: string;
-  sendLink(email: string): Promise<{ ok: boolean; message: string }>;
+  /** Email + 6-digit PIN (a Supabase password; no emails are sent). */
+  pinSignIn(email: string, pin: string): Promise<{ ok: boolean; message: string }>;
+  pinSignUp(email: string, pin: string): Promise<{ ok: boolean; message: string }>;
+  changePin(pin: string): Promise<{ ok: boolean; message: string }>;
   signInGuest(): Promise<{ ok: boolean; message: string }>;
   /** Attach an email to a guest account so it can be recovered on any device. */
-  addEmail(email: string): Promise<{ ok: boolean; message: string }>;
+  addEmail(email: string, pin: string): Promise<{ ok: boolean; message: string }>;
 }
 
 interface GameCtx {
@@ -188,7 +191,11 @@ function friendlyAuthError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes('rate limit') || m.includes('too many')) return 'Too many sign-in emails were sent recently (the Republic’s mail room is limited). Try “Play as guest” instead, or wait a little and try again.';
   if (m.includes('anonymous') && m.includes('disabled')) return 'Guest play isn’t switched on yet. Sign in with email instead, or ask the game’s owner to enable guest accounts.';
-  if (m.includes('already') && m.includes('registered')) return 'That email already belongs to another citizen. Sign out and sign in with it instead.';
+  if (m.includes('already') && (m.includes('registered') || m.includes('exists'))) return 'That email already has a citizen. Use “Sign In” with your PIN instead.';
+  if (m.includes('invalid login credentials')) return 'That email and PIN don’t match. Check both and try again.';
+  if (m.includes('email not confirmed')) return 'This account is waiting for email confirmation, which the game no longer uses. Ask the game’s owner to switch off “Confirm email” in Supabase.';
+  if (m.includes('signups not allowed') || m.includes('signup is disabled')) return 'New accounts are switched off right now. Ask the game’s owner.';
+  if (m.includes('password')) return 'PINs must be 6 digits.';
   return message;
 }
 
@@ -419,22 +426,39 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
 
   const online = useMemo<OnlineInfo>(() => ({
     status, ready, profileMissing, email, isGuest, error,
-    async sendLink(addr: string) {
-      const redirect = `${window.location.origin}${window.location.pathname}`;
-      const { error: err } = await supabase().auth.signInWithOtp({ email: addr.trim(), options: { emailRedirectTo: redirect, shouldCreateUser: true } });
+    async pinSignIn(addr: string, pin: string) {
+      const { error: err } = await supabase().auth.signInWithPassword({ email: addr.trim().toLowerCase(), password: pin });
       if (err) return { ok: false, message: friendlyAuthError(err.message) };
-      return { ok: true, message: `Check ${addr.trim()} for your sign-in link. Open it on this device.` };
+      return { ok: true, message: 'Welcome back, citizen.' };
+    },
+    async pinSignUp(addr: string, pin: string) {
+      const { data, error: err } = await supabase().auth.signUp({ email: addr.trim().toLowerCase(), password: pin });
+      if (err) return { ok: false, message: friendlyAuthError(err.message) };
+      if (!data.session) {
+        // Supabase still wants email confirmation, or the email already exists (Supabase hides which).
+        const retry = await supabase().auth.signInWithPassword({ email: addr.trim().toLowerCase(), password: pin });
+        if (retry.error) return { ok: false, message: friendlyAuthError(retry.error.message.toLowerCase().includes('invalid') ? 'already registered' : retry.error.message) };
+      }
+      return { ok: true, message: 'Welcome to Jottonia!' };
+    },
+    async changePin(pin: string) {
+      const { error: err } = await supabase().auth.updateUser({ password: pin });
+      if (err) return { ok: false, message: friendlyAuthError(err.message) };
+      return { ok: true, message: 'PIN updated. Use it next time you sign in.' };
     },
     async signInGuest() {
       const { error: err } = await supabase().auth.signInAnonymously();
       if (err) return { ok: false, message: friendlyAuthError(err.message) };
       return { ok: true, message: 'Welcome, guest!' };
     },
-    async addEmail(addr: string) {
-      const redirect = `${window.location.origin}${window.location.pathname}`;
-      const { error: err } = await supabase().auth.updateUser({ email: addr.trim() }, { emailRedirectTo: redirect });
+    async addEmail(addr: string, pin: string) {
+      const { error: err } = await supabase().auth.updateUser({ email: addr.trim().toLowerCase(), password: pin });
       if (err) return { ok: false, message: friendlyAuthError(err.message) };
-      return { ok: true, message: `Check ${addr.trim()} and tap the confirmation link. After that you can sign in with this email on any device.` };
+      const { data } = await supabase().auth.getUser();
+      setEmail(data.user?.email || undefined);
+      setIsGuest(!!data.user?.is_anonymous);
+      if (data.user?.is_anonymous) return { ok: false, message: 'Saved, but the account is still a guest. Ask the game’s owner to switch off “Confirm email” and “Secure email change” in Supabase.' };
+      return { ok: true, message: `Done! Sign in with ${addr.trim()} and your PIN on any device.` };
     },
   }), [status, ready, profileMissing, email, isGuest, error]);
 

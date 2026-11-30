@@ -149,7 +149,7 @@ export default function Settings(_: AppProps) {
         <h2 className="section-title">Account</h2>
         <div className="card">
           <p style={{ marginTop: 0 }}>{online?.isGuest && !online.email ? <>Playing as a <strong>guest</strong></> : <>Signed in{online?.email ? <> as <strong>{online.email}</strong></> : null}</>}. You&rsquo;re in the <strong>online season</strong> — one shared market with real citizens, run by the Republic&rsquo;s servers.</p>
-          {online?.isGuest && !online.email && <GuestEmail />}
+          {online?.isGuest && !online.email ? <GuestEmail /> : <ChangePin />}
           <p className="note">Economy {ECONOMY_VERSION} · Starting grant {formatPenn(state.config.startingCash, { whole: true })} · Market tick every {Math.round(state.config.tickMs / 1000)}s</p>
           <button className="btn secondary" onClick={() => setConfirm('reset')}>Sign out</button>
         </div>
@@ -175,7 +175,7 @@ export default function Settings(_: AppProps) {
         <Sheet onClose={() => setConfirm(null)} label="Confirm">
           <h2 style={{ marginTop: 0 }}>{confirm === 'reset' ? (mode === 'online' ? 'Sign out?' : 'Erase everything?') : 'End this round now?'}</h2>
           <p className="note">{confirm === 'reset'
-            ? (mode === 'online' ? (online?.isGuest && !online.email ? 'You’re playing as a guest without an email. If you sign out, this citizen can’t be recovered — add your email first to keep it.' : 'Your citizen and portfolio stay safe on the server. Sign back in any time with your email.') : 'This deletes your citizen, history and the local market from this browser. It cannot be undone.')
+            ? (mode === 'online' ? (online?.isGuest && !online.email ? 'You’re playing as a guest without an email. If you sign out, this citizen can’t be recovered — add your email first to keep it.' : 'Your citizen and portfolio stay safe on the server. Sign back in any time with your email and passcode.') : 'This deletes your citizen, history and the local market from this browser. It cannot be undone.')
             : 'Demo only: closes the current round immediately, archives your results and starts a fresh round with equal capital. The next round still ends at the real month-end cutoff.'}</p>
           <button className={`btn ${confirm === 'reset' ? 'danger' : ''}`} onClick={() => {
             if (confirm === 'reset') { actions.reset(); window.location.hash = '/'; } else actions.forceEndSeason?.();
@@ -188,28 +188,66 @@ export default function Settings(_: AppProps) {
   );
 }
 
+const PIN_RE = /^\d{6}$/;
+const pinProps = { type: 'password', inputMode: 'numeric', maxLength: 6, placeholder: '6-digit passcode' } as const;
+
 function GuestEmail() {
   const { online } = useGame();
   const [addr, setAddr] = useState('');
+  const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr.trim());
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr.trim()) && PIN_RE.test(pin);
   return (
     <form style={{ margin: '4px 0 12px' }} onSubmit={async (e) => {
       e.preventDefault();
       if (!valid || !online) return;
       setBusy(true);
-      const r = await online.addEmail(addr);
+      const r = await online.addEmail(addr, pin);
       setBusy(false);
       setMsg({ ok: r.ok, text: r.message });
     }}>
-      <p className="note" style={{ marginTop: 0 }}>Guest accounts live in this browser. Add your email to keep your citizen if you clear your browser or switch devices.</p>
+      <p className="note" style={{ marginTop: 0 }}>Guest accounts live in this browser. Add an email and a 6-digit passcode to keep your citizen and sign in on any device. No emails are sent.</p>
       <label htmlFor="guest-email" className="sr-only">Email</label>
+      <input id="guest-email" className="input" type="email" autoComplete="email" placeholder="you@example.com" value={addr} onChange={(e) => setAddr(e.target.value)} style={{ marginBottom: 8 }} />
+      <label htmlFor="guest-pin" className="sr-only">6-digit passcode</label>
       <div style={{ display: 'flex', gap: 8 }}>
-        <input id="guest-email" className="input" type="email" autoComplete="email" placeholder="you@example.com" value={addr} onChange={(e) => setAddr(e.target.value)} />
+        <input id="guest-pin" className="input num" {...pinProps} autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />
         <button className="btn small" type="submit" disabled={!valid || busy}>{busy ? '…' : 'Keep my account'}</button>
       </div>
       {msg && <p role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)' }}>{msg.text}</p>}
+    </form>
+  );
+}
+
+function ChangePin() {
+  const { online } = useGame();
+  const [open, setOpen] = useState(false);
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  if (!online?.email) return null;
+  if (!open) return (
+    <div style={{ marginBottom: 10 }}>
+      <button className="btn small secondary" onClick={() => { setOpen(true); setMsg(null); }}>Change passcode</button>
+      {msg && <p role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)' }}>{msg.text}</p>}
+    </div>
+  );
+  return (
+    <form style={{ margin: '4px 0 12px', display: 'flex', gap: 8, flexWrap: 'wrap' }} onSubmit={async (e) => {
+      e.preventDefault();
+      if (!PIN_RE.test(pin)) return;
+      setBusy(true);
+      const r = await online.changePin(pin);
+      setBusy(false);
+      setMsg({ ok: r.ok, text: r.message });
+      if (r.ok) { setPin(''); setOpen(false); }
+    }}>
+      <label htmlFor="new-pin" className="sr-only">New 6-digit passcode</label>
+      <input id="new-pin" className="input num" {...pinProps} placeholder="New 6-digit passcode" autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} style={{ flex: 1 }} autoFocus />
+      <button className="btn small" type="submit" disabled={!PIN_RE.test(pin) || busy}>{busy ? '…' : 'Save'}</button>
+      <button className="btn small secondary" type="button" onClick={() => setOpen(false)}>Cancel</button>
+      {msg && <p role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)', width: '100%' }}>{msg.text}</p>}
     </form>
   );
 }

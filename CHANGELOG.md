@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0] — 2026-12-01 — Passcode sign-in, divisions (server), reliability
+### Added
+- **Sign in with email + a 6-digit passcode** on a phone-style keypad. No more emailed links. Guests can keep their citizen by adding an email and passcode; signed-in citizens can change their passcode in Citizen ID.
+- Divisions (Bronze → Jottonia Elite, groups of 30, promotion/relegation) and rank-change alerts in the engine and on the server; public Citizen ID data (`jotos_profile`). Screens coming next.
+- Reliability: `jotos_health` check, nightly in-database backups (14 days), hourly GitHub watchdog, ops runbook (`docs/OPERATIONS.md`); rehearsed the 1 January round reset and a 50-citizen load test.
+### Fixed
+- Gold "J" of the JOTTONIA / JotOS lettering no longer clipped.
+
 ## [0.7.1] — 2026-11-30 — Robin U redesign
 ### Changed
 - **Robin U looks like a real modern broker app (parody):** black canvas, one big balance that follows your finger along a bare line chart, the whole screen turns green on up days and orange-red on down days, 1D/1W/1M/ALL range pills, Buying power row, Stocks and Watchlist rows with sparklines and price pills, Top movers cards.
