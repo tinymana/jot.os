@@ -121,7 +121,7 @@ export default function Settings(_: AppProps) {
           <Toggle label="Major news" hint="Only for stocks you hold or watch, plus economy-wide stories." checked={s.notifyNews} onChange={(v) => set('notifyNews', v)} />
           <Toggle label="Banners" hint="Show alerts at the top of the screen. Inbox always keeps them." checked={s.banners} onChange={(v) => set('banners', v)} />
           <Toggle label="Daily market brief" hint="One summary of the Jot market each market day." checked={s.notifyBrief !== false} onChange={(v) => set('notifyBrief', v)} />
-          <Toggle label="Season ending reminder" hint="One heads-up 24 hours before the Sunday reset." checked={s.notifySeason !== false} onChange={(v) => set('notifySeason', v)} />
+          <Toggle label="Round ending reminder" hint="One heads-up 24 hours before the monthly reset." checked={s.notifySeason !== false} onChange={(v) => set('notifySeason', v)} />
           <Toggle label="Quiet hours (10pm–8am)" checked={s.quietHours} onChange={(v) => set('quietHours', v)} />
         </div>
         <p className="note">No streaks, no guilt. Every alert reflects a real event in the simulation.</p>
@@ -130,7 +130,7 @@ export default function Settings(_: AppProps) {
       <div className="section">
         <h2 className="section-title">Rules &amp; help</h2>
         {[
-          ['How seasons work', 'Each competition week ends Sunday 00:00 America/Los_Angeles (shown on your home screen in your local time). At the cutoff, everything is valued at the last market prices, results are archived and trophies awarded. Then every citizen starts again with the same Ꞩ1,000,000. Achievements, titles and history are permanent; money, stocks and possessions are not.'],
+          ['How rounds work', 'Each round lasts a calendar month and ends at midnight on the 1st, America/Los_Angeles time (the home screen shows the countdown in your local time). The Ꞩ you gain or lose each round adds up on the Top 100 All-Time BallerJottonians. At the cutoff, everything is valued at the last market prices, results are archived and trophies awarded. Then every citizen starts again with the same Ꞩ1,000,000. Achievements, titles and history are permanent; money, stocks and possessions are not.'],
           ['How prices move', 'Prices change every market tick from a mix of market mood, sector trends, company news, random noise and (bounded) trading pressure. News and price moves come from the same timeline. Earnings dates are published; outcomes are not. No strategy is guaranteed to win.'],
           ['How trades execute', 'Market orders fill instantly against a simulated dealer: buys at the ask, sells at the bid, plus size-based slippage and a 0.1% fee (min Ꞩ1). Big orders move the price against you, so you cannot pump a stock for profit. Trading pauses briefly after extreme moves.'],
           ['How net worth is valued', 'Net worth = cash + shares × current mid price + possessions at resale value − debts. Fame is a separate score and is never money.'],
@@ -162,7 +162,7 @@ export default function Settings(_: AppProps) {
           <Segmented label="Market speed" value={String(state.config.tickMs)} onChange={(v) => actions.setTickMs?.(Number(v))}
             options={DEMO_TICK_SPEEDS.map((d) => ({ value: String(d.tickMs), label: d.label }))} />
           <p className="note">Production proposal: one tick per 60 seconds. Faster speeds are for trying the demo.</p>
-          <button className="btn secondary" onClick={() => setConfirm('season')}>End this week now (preview rollover)</button>
+          <button className="btn secondary" onClick={() => setConfirm('season')}>End this round now (preview rollover)</button>
           <button className="btn danger" style={{ marginTop: 8 }} onClick={() => setConfirm('reset')}>Erase local data</button>
           <p className="note">Economy {ECONOMY_VERSION} · Starting grant {formatPenn(state.config.startingCash, { whole: true })} · Seed hidden in online play</p>
         </div>
@@ -173,14 +173,14 @@ export default function Settings(_: AppProps) {
       {editing && <EditProfile onClose={() => setEditing(false)} />}
       {confirm && (
         <Sheet onClose={() => setConfirm(null)} label="Confirm">
-          <h2 style={{ marginTop: 0 }}>{confirm === 'reset' ? (mode === 'online' ? 'Sign out?' : 'Erase everything?') : 'End this week now?'}</h2>
+          <h2 style={{ marginTop: 0 }}>{confirm === 'reset' ? (mode === 'online' ? 'Sign out?' : 'Erase everything?') : 'End this round now?'}</h2>
           <p className="note">{confirm === 'reset'
             ? (mode === 'online' ? (online?.isGuest && !online.email ? 'You’re playing as a guest without an email. If you sign out, this citizen can’t be recovered — add your email first to keep it.' : 'Your citizen and portfolio stay safe on the server. Sign back in any time with your email.') : 'This deletes your citizen, history and the local market from this browser. It cannot be undone.')
-            : 'Demo only: closes the current season immediately, archives your results and starts a fresh week with equal capital. The next week still ends at the real Sunday cutoff.'}</p>
+            : 'Demo only: closes the current round immediately, archives your results and starts a fresh round with equal capital. The next round still ends at the real month-end cutoff.'}</p>
           <button className={`btn ${confirm === 'reset' ? 'danger' : ''}`} onClick={() => {
             if (confirm === 'reset') { actions.reset(); window.location.hash = '/'; } else actions.forceEndSeason?.();
             setConfirm(null);
-          }}>{confirm === 'reset' ? (mode === 'online' ? 'Sign out' : 'Erase local data') : 'End week'}</button>
+          }}>{confirm === 'reset' ? (mode === 'online' ? 'Sign out' : 'Erase local data') : 'End round'}</button>
           <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => setConfirm(null)}>Cancel</button>
         </Sheet>
       )}

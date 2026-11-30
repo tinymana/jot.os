@@ -65,6 +65,7 @@ var DEFAULT_CONFIG = {
   maxCatchUpTicks: 20160,
   duplicateFameFactor: 0.5,
   seasonTimeZone: "America/Los_Angeles",
+  seasonLength: "month",
   seasonResetWeekday: 0,
   seasonResetHour: 0
 };
@@ -1089,6 +1090,20 @@ var pad = (n) => String(n).padStart(2, "0");
 function seasonFor(nowMs, cfg) {
   const tz = cfg.seasonTimeZone;
   const p = zonedParts(nowMs, tz);
+  if ((cfg.seasonLength ?? "month") === "month") {
+    let y = p.y, m = p.m;
+    let startMs2 = zonedToUtc(y, m, 1, cfg.seasonResetHour, tz);
+    if (startMs2 > nowMs) {
+      m -= 1;
+      if (m === 0) {
+        m = 12;
+        y -= 1;
+      }
+      startMs2 = zonedToUtc(y, m, 1, cfg.seasonResetHour, tz);
+    }
+    const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
+    return { id: `R${y}-${pad(m)}`, startMs: startMs2, endMs: zonedToUtc(ny, nm, 1, cfg.seasonResetHour, tz) };
+  }
   let back = (p.weekday - cfg.seasonResetWeekday + 7) % 7;
   let start = addDays(p.y, p.m, p.d, -back);
   let startMs = zonedToUtc(start.y, start.m, start.d, cfg.seasonResetHour, tz);

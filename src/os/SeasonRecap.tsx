@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { CATALOG_BY_ID, formatPct, formatPenn, type ArchivedSeason, type SeasonAwards } from '../engine';
+import { CATALOG_BY_ID, formatPct, formatPenn, roundLabel, type ArchivedSeason, type SeasonAwards } from '../engine';
 import { Icon, PennEmblem } from '../ui/Icons';
 import { prefs, useGame } from './game';
 import { useNav } from './nav';
 
 const SEEN = 'seenRecaps';
 
-/** Shown once per finished season, the first time the citizen opens JotOS after the Sunday reset. */
+/** Shown once per finished round, the first time the citizen opens JotOS after the monthly reset. */
 export function SeasonRecap() {
   const { state } = useGame();
   const nav = useNav();
@@ -33,10 +33,10 @@ export function SeasonRecap() {
     <div className="overlay recap" role="dialog" aria-modal="true" aria-labelledby="recap-title">
       <div className="recap-inner">
         <PennEmblem size={52} />
-        <p className="recap-eyebrow">SEASON {latest.seasonId} · FINAL RESULTS</p>
-        <h2 id="recap-title" className="recap-rank">{champion ? 'Weekly Champion!' : `#${latest.rankNetWorth} of ${latest.fieldSize}`}</h2>
+        <p className="recap-eyebrow">{roundLabel(latest).toUpperCase()} ROUND · FINAL RESULTS</p>
+        <h2 id="recap-title" className="recap-rank">{champion ? 'Round Champion!' : `#${latest.rankNetWorth} of ${latest.fieldSize}`}</h2>
         <div className="recap-nw num">{formatPenn(latest.finalNetWorth)}</div>
-        <div className={`num ${latest.returnPct >= 0 ? 'up' : 'down'}`}>{formatPct(latest.returnPct)} for the week · ★ {latest.fame} fame</div>
+        <div className={`num ${latest.returnPct >= 0 ? 'up' : 'down'}`}>{formatPct(latest.returnPct)} for the round · ★ {latest.fame} fame</div>
 
         {(latest.trophies.length > 0 || mine.length > 0) && (
           <div className="recap-trophies">
@@ -62,8 +62,8 @@ export function SeasonRecap() {
           </div>
         )}
 
-        <p className="note" style={{ color: 'var(--ink-2)' }}>A new week has begun. Everyone starts again with {formatPenn(state.config.startingCash, { whole: true })}. Your trophies and titles stay in the Hall of Fame forever.</p>
-        <button ref={btn} className="btn-gold" onClick={() => close()}>Start the new week</button>
+        <p className="note" style={{ color: 'var(--ink-2)' }}>A new round has begun. Everyone starts again with {formatPenn(state.config.startingCash, { whole: true })}. Your trophies and titles stay in the Hall of Fame forever.</p>
+        <button ref={btn} className="btn-gold" onClick={() => close()}>Start the new round</button>
         <button className="link-btn" onClick={() => close('/app/richlist/archive')}>See the Hall of Fame</button>
       </div>
     </div>

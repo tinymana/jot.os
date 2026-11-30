@@ -7,7 +7,7 @@ const FEATURES = [
   { icon: 'trend', label: 'Trade Stocks' },
   { icon: 'crown', label: 'Build Your Fortune' },
   { icon: 'building', label: 'Own Luxury Assets' },
-  { icon: 'people', label: 'Compete Weekly' },
+  { icon: 'people', label: 'Compete Monthly' },
   { icon: 'laurel', label: 'Earn Lasting Fame' },
 ];
 

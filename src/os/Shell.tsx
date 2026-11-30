@@ -73,12 +73,12 @@ function Home({ open }: { open: (app: AppDef) => void }) {
         <button className="widget" onClick={() => open(APP_BY_ID.robinu)} aria-label={`Net worth ${formatPenn(nw.total)}, ${formatPct(ret)} this season. Open Robin U.`}>
           <span className="w-label">Net worth</span>
           <span className="w-big num">{formatPenn(nw.total, { compact: true })}</span>
-          <span className={`w-sub num ${ret > 0 ? 'up' : ret < 0 ? 'down' : ''}`}>{formatPct(ret)} this week · Fame {p.fame}</span>
+          <span className={`w-sub num ${ret > 0 ? 'up' : ret < 0 ? 'down' : ''}`}>{formatPct(ret)} this round · Fame {p.fame}</span>
         </button>
-        <button className="widget" onClick={() => open(APP_BY_ID.richlist)} aria-label={`Season ends in ${formatCountdown(left)}. Open Rich List.`}>
-          <span className="w-label">Season ends</span>
+        <button className="widget" onClick={() => open(APP_BY_ID.richlist)} aria-label={`Round ends in ${formatCountdown(left)}. Open Rich List.`}>
+          <span className="w-label">Round ends</span>
           <span className="w-big num" style={{ fontSize: '1.2em' }}>{formatCountdown(left)}</span>
-          <span className="w-sub">{new Date(state.season.endMs).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} · resets for all</span>
+          <span className="w-sub">{new Date(state.season.endMs).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · resets for all</span>
         </button>
         {done < steps.length ? (
           <button className="widget wide" onClick={() => open(APP_BY_ID[!tut.read_news ? 'times' : !tut.trade ? 'robinu' : !tut.buy_chain ? 'jotazon' : 'richlist'])}>

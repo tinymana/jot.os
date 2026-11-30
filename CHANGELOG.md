@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0] — 2026-11-30 — Monthly rounds
+- **Rounds are now monthly** (A-015): reset at 00:00 on the 1st, Los Angeles time; the current round runs to 1 Jan 2027 as the *December 2026* round. Copy changed week → round throughout (Rich List, recap, widget, onboarding, settings, Bank, achievements, site).
+- **Top 100 All-Time BallerJottonians**: new Rich List tab; server RPC `jotos_all_time` sums Ꞩ gained/lost across archived rounds + live round.
+- **Automated wipe announcements**: Treasury notices in the Jottonia Times 7 d / 3 d / 24 h / 1 h before each wipe (server `after_tick`, local engine), plus the 24 h reminder notification.
+- Awards carry the round's end time; achievements renamed Round Veteran / Round Champion.
+- Migration `20261130170000_jotos_monthly_rounds.sql` (applied); E2E covers the All-Time tab.
+
 ## [0.5.0] — 2026-11-30 — The Sunday reset as an event
 ### Added
 - **Season recap screen** shown once after each reset: rank, final net worth, return, fame, trophies, best trade, biggest splurge, top holding, and the week's honours.

@@ -1,13 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import {
-  advance, balanceOf, cashAccount, DEFAULT_CONFIG, placeOrder, purchaseItem, reconcile, rolloverSeason, seasonFor, tzOffsetMs,
+  advance, balanceOf, cashAccount, DEFAULT_CONFIG, placeOrder, purchaseItem, reconcile, rolloverSeason, roundLabel, seasonFor, tzOffsetMs,
 } from '../index';
 import { withCitizen } from './helpers';
 
-const LA = DEFAULT_CONFIG;
+const LA = { ...DEFAULT_CONFIG, seasonLength: 'week' as const };
 const iso = (ms: number) => new Date(ms).toISOString();
 
-describe('season boundaries (Sunday 00:00 America/Los_Angeles)', () => {
+describe('monthly rounds (1st of the month 00:00 America/Los_Angeles)', () => {
+  const M = DEFAULT_CONFIG;
+  it('is the default and spans a calendar month', () => {
+    const s = seasonFor(Date.UTC(2027, 0, 15, 12), M);
+    expect(s.id).toBe('R2027-01');
+    expect(iso(s.startMs)).toBe('2027-01-01T08:00:00.000Z');
+    expect(iso(s.endMs)).toBe('2027-02-01T08:00:00.000Z');
+  });
+  it('handles DST: November 2026 starts in PDT and ends in PST', () => {
+    const s = seasonFor(Date.UTC(2026, 10, 15, 12), M);
+    expect(iso(s.startMs)).toBe('2026-11-01T07:00:00.000Z');
+    expect(iso(s.endMs)).toBe('2026-12-01T08:00:00.000Z');
+  });
+  it('rolls over the year and is exact at the boundary', () => {
+    const dec = seasonFor(Date.UTC(2026, 11, 31, 12), M);
+    expect(dec.id).toBe('R2026-12');
+    expect(seasonFor(dec.endMs, M).id).toBe('R2027-01');
+    expect(seasonFor(dec.endMs - 1, M).id).toBe('R2026-12');
+    // 1 Jan 03:00 UTC is still 31 Dec in Los Angeles
+    expect(seasonFor(Date.UTC(2027, 0, 1, 3), M).id).toBe('R2026-12');
+  });
+  it('labels rounds by month', () => {
+    expect(roundLabel(seasonFor(Date.UTC(2027, 1, 10), M))).toBe('February 2027');
+  });
+});
+
+describe('weekly rounds (legacy: Sunday 00:00 America/Los_Angeles)', () => {
   it('computes the week containing a mid-week instant (PST, UTC-8)', () => {
     const s = seasonFor(Date.UTC(2026, 11, 2, 18), LA); // Wed 2 Dec 2026
     expect(s.id).toBe('S2026-11-29');

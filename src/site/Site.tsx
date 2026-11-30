@@ -72,7 +72,7 @@ export function Site() {
             <div className="hero-copy wrap">
               <p className="eyebrow">A Tiny Mana Studios game · working title</p>
               <h1>Become somebody in the Investor&rsquo;s Republic.</h1>
-              <p className="lede">JotOS is the phone of Jottonia — a fictional nation where you read the news, trade satirical stocks, buy absurd luxuries and race your friends up the weekly Rich List. Every Sunday, everyone starts equal again.</p>
+              <p className="lede">JotOS is the phone of Jottonia — a fictional nation where you read the news, trade satirical stocks, buy absurd luxuries and race your friends up the monthly Rich List. On the 1st of every month everyone starts equal again — and every round counts toward the Top 100 All-Time BallerJottonians.</p>
               <div className="cta">
                 <a className="btn-gold" href="play/">Play the demo</a>
                 <a className="btn-ghost" href="#notes">Read the dev notes</a>
@@ -99,7 +99,7 @@ export function Site() {
           <section className="wrap loop">
             <h2>The loop</h2>
             <ol>
-              {['Receive your Ꞩ1,000,000 citizen grant', 'Read the Jottonia Times', 'Make an investment on Robin U', 'Buy something ridiculous on Jotazon', 'Watch your net worth and fame move', 'Climb the Rich List before Sunday'].map((s, i) => (
+              {['Receive your Ꞩ1,000,000 citizen grant', 'Read the Jottonia Times', 'Make an investment on Robin U', 'Buy something ridiculous on Jotazon', 'Watch your net worth and fame move', 'Climb the Rich List before the round ends'].map((s, i) => (
                 <li key={s}><span className="n">{i + 1}</span>{s}</li>
               ))}
             </ol>

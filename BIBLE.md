@@ -24,7 +24,7 @@ A player can open JotOS on a phone, immediately understand the fictional world, 
 1. **The phone is the game.** No dashboards. Every feature is an app on JotOS.
 2. **Readable markets.** News and prices share one timeline. Players can reason about why things moved, but nothing is guaranteed.
 3. **Status is a tradeoff.** Luxury buys fame and costs net worth. You rarely maximise both.
-4. **Fresh every week.** Equal restart each Sunday; lifetime glory persists, money does not.
+4. **Fresh every month.** Equal restart on the 1st; lifetime glory persists, money does not.
 5. **Fair and honest.** No pay-to-win, no real money, no cash-out, no deceptive urgency, no fake system prompts.
 
 ## 3. World
@@ -43,7 +43,7 @@ A player can open JotOS on a phone, immediately understand the fictional world, 
 8. At cutoff: archive, trophies, equal restart.
 
 ## 5. Competition & seasons
-- **Week:** proposed reset **Sunday 00:00 America/Los_Angeles**. Timestamps stored in UTC; DST handled by a timezone-aware calculation (tested across the March and November 2026 transitions). The exact countdown is shown on the home screen.
+- **Round (A-015, supersedes weekly):** one calendar month, reset **00:00 on the 1st, America/Los_Angeles** — 12 rounds a year, announced in the Times 7 d / 3 d / 24 h / 1 h ahead. A **Top 100 All-Time BallerJottonians** board sums each citizen's Ꞩ gained/lost across every round. Timestamps stored in UTC; DST handled by a timezone-aware calculation (tested across the March and November 2026 transitions). The exact countdown is shown on the home screen.
 - **At cutoff:** freeze the season; value all assets with the last pre-cutoff prices; archive rank, net worth, return, fame, trophies, top holdings and possessions; award trophies; start the next season with equal capital and **no carried financial advantage**.
 - **Resets weekly:** cash, securities, debts (none yet), income-producing property (none yet), purchased prestige items.
 - **Persists:** lifetime achievements, titles, historical results, Hall of Fame, non-economic cosmetics. Permanent rewards never generate income or alter starting capital.

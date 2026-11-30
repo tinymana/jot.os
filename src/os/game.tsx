@@ -2,11 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   addPriceAlert, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, markArticleRead, placeOrder,
   purchaseItem, registerCitizen, resellItem, sanitizeName, serialize, toggleEquip, toggleWatch,
-  type Avatar, type GameState, type InventoryItem, type League, type LeaderRow, type SeasonAwards, type Minor, type OrderRequest, type OrderResult,
+  type AllTimeRow, type Avatar, type GameState, type InventoryItem, type League, type LeaderRow, type SeasonAwards, type Minor, type OrderRequest, type OrderResult,
   type PlayerSettings, type StoreResult,
 } from '../engine';
 import { rpc, supabase } from '../online/client';
-import { applyAwards, applyLeaderboard, applyLeagues, applyMe, applySnapshot, emptyMirror, type Me, type Snapshot } from '../online/mirror';
+import { applyAllTime, applyAwards, applyLeaderboard, applyLeagues, applyMe, applySnapshot, emptyMirror, type Me, type Snapshot } from '../online/mirror';
 
 export type Mode = 'local' | 'online';
 /** Why the mode was switched: open the sign-in form, or jump straight into the offline demo. */
@@ -225,10 +225,12 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
   }, [bump]);
 
   const refreshBoard = useCallback(async () => {
-    const [rows, leagues, awards] = await Promise.all([rpc<LeaderRow[]>('jotos_leaderboard'), rpc<League[]>('jotos_my_leagues').catch(() => null), rpc<SeasonAwards[]>('jotos_awards').catch(() => null)]);
+    const [rows, leagues, awards, allTime] = await Promise.all([rpc<LeaderRow[]>('jotos_leaderboard'), rpc<League[]>('jotos_my_leagues').catch(() => null),
+      rpc<SeasonAwards[]>('jotos_awards').catch(() => null), rpc<{ rows: AllTimeRow[]; me: AllTimeRow | null }>('jotos_all_time').catch(() => null)]);
     applyLeaderboard(ref.current, rows);
     if (leagues) applyLeagues(ref.current, leagues);
     if (awards) applyAwards(ref.current, awards);
+    if (allTime) applyAllTime(ref.current, allTime);
     bump();
   }, [bump]);
 

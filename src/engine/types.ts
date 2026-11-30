@@ -35,7 +35,7 @@ export type MarketEventKind =
   | 'rumor' | 'rumor_confirmed' | 'rumor_denied'
   | 'sector_boom' | 'supply_disruption'
   | 'macro_rate_cut' | 'macro_rate_hike' | 'macro_gdp_beat' | 'macro_gdp_miss' | 'macro_gold_rush' | 'macro_tax_hike' | 'ipo'
-  | 'regime_change' | 'dividend' | 'circuit_halt' | 'daily_brief' | 'season_awards';
+  | 'regime_change' | 'dividend' | 'circuit_halt' | 'daily_brief' | 'season_awards' | 'round_notice';
 
 export interface MarketEvent {
   id: string;
@@ -214,7 +214,7 @@ export interface ArchivedSeason {
 
 export type AwardId = 'tycoon' | 'famous' | 'trade' | 'spender' | 'active';
 export interface Award { id: AwardId; title: string; winnerId: string; winnerName: string; isPlayer: boolean; value: number }
-export interface SeasonAwards { seasonId: string; awards: Award[] }
+export interface SeasonAwards { seasonId: string; endMs?: number; awards: Award[] }
 
 export interface RivalHolding { ticker: string; qty: number }
 export interface Rival {
@@ -246,6 +246,8 @@ export interface LeaderRow {
 }
 
 export interface LeagueMember extends LeaderRow { playing: boolean }
+/** Top 100 All-Time BallerJottonians: Ꞩ gained or lost summed over every round (+ the live round). */
+export interface AllTimeRow { rank: number; id: string; name: string; avatar: Avatar; title?: string | null; isPlayer: boolean; total: Minor; rounds: number; best: Minor; live: Minor }
 export interface League { id: string; name: string; inviteCode: string; isOwner: boolean; members: LeagueMember[] }
 
 /** Online mode only: values the server publishes so the client never needs the secret seed. */
@@ -256,6 +258,7 @@ export interface RemoteData {
   serverOffsetMs: number;
   leagues?: League[];
   awards?: SeasonAwards[];
+  allTime?: { rows: AllTimeRow[]; me: AllTimeRow | null };
 }
 
 export interface GameState {
@@ -274,6 +277,8 @@ export interface GameState {
   idempotency: Record<string, { at: number; result: unknown }>;
   idSeq: number;
   remote?: RemoteData;
-  /** Weekly awards for recent seasons (local demo; online uses remote.awards). */
+  /** Round honours for recent rounds (local demo; online uses remote.awards). */
   awards?: SeasonAwards[];
+  /** Round-end announcements already published ("<roundId>:<key>"). */
+  announced?: string[];
 }

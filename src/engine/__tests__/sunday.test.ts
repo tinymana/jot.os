@@ -25,7 +25,7 @@ describe('Sunday reset: recap stats and weekly awards', () => {
     for (const x of aw!.awards) expect(x.value).toBeGreaterThan(0);
 
     const story = g.news.find((n) => n.eventKind === 'season_awards');
-    expect(story?.headline).toMatch(/Weekly Champion crowned/);
+    expect(story?.headline).toMatch(/Round Champion crowned/);
     expect(story?.body.join(' ')).toMatch(/Top Tycoon/);
   });
 
@@ -49,5 +49,22 @@ describe('daily market brief notification', () => {
     h.player!.settings.notifyBrief = false;
     advance(h, h.market.lastTickAt + (next - h.market.tick + 1) * h.config.tickMs);
     expect(h.notifications.some((n) => n.title === 'Daily Market Brief')).toBe(false);
+  });
+});
+
+describe('automated round-end announcements', () => {
+  it('posts Times notices 7 days, 3 days, 24 hours and 1 hour before the wipe — once each', () => {
+    const g = withCitizen();
+    const end = g.season.endMs;
+    const notices = () => g.news.filter((n) => n.eventKind === 'round_notice').map((n) => n.id.split('_').pop());
+    advance(g, end - 8 * 86_400_000 > g.market.lastTickAt ? end - 8 * 86_400_000 : g.market.lastTickAt);
+    // helpers start ~5 days before month end, so the 7-day notice fires right away
+    advance(g, end - 3 * 86_400_000 + 60_000);
+    advance(g, end - 2 * 86_400_000);
+    advance(g, end - 86_400_000 + 60_000);
+    advance(g, end - 3_600_000 + 60_000);
+    advance(g, end - 60_000);
+    expect(notices().sort()).toEqual(['1h', '24h', '3d', '7d'].sort());
+    expect(g.news.find((n) => n.id.endsWith('_24h'))?.headline).toMatch(/closes in 24 hours/);
   });
 });

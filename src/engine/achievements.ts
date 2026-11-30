@@ -8,10 +8,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'first_bling', name: 'Bling Initiate', description: 'Bought your first item on Jotazon.', title: 'Shopper', icon: 'bag' },
   { id: 'gold_chain', name: 'Gold Standard', description: 'Wore a 24-Karat Gold Chain.', title: 'Golden', icon: 'chain' },
   { id: 'dividend', name: 'Passive Aggressive', description: 'Collected a dividend.', icon: 'coin' },
-  { id: 'somebody', name: 'Somebody', description: 'Reached 100 fame in a season.', title: 'Somebody', icon: 'star' },
-  { id: 'up10', name: 'Double Digits', description: 'Grew net worth 10% in a single season.', title: 'Mogul', icon: 'trend' },
-  { id: 'season_done', name: 'Season Veteran', description: 'Completed a competition week.', title: 'Veteran', icon: 'calendar' },
-  { id: 'champion', name: 'Weekly Champion', description: 'Finished a season #1 in net worth.', title: 'Champion', icon: 'trophy' },
+  { id: 'somebody', name: 'Somebody', description: 'Reached 100 fame in a round.', title: 'Somebody', icon: 'star' },
+  { id: 'up10', name: 'Double Digits', description: 'Grew net worth 10% in a single round.', title: 'Mogul', icon: 'trend' },
+  { id: 'season_done', name: 'Round Veteran', description: 'Completed a monthly round.', title: 'Veteran', icon: 'calendar' },
+  { id: 'champion', name: 'Round Champion', description: 'Finished a round #1 in net worth.', title: 'Champion', icon: 'trophy' },
 ];
 
 export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));

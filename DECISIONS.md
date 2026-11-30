@@ -20,6 +20,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | A-012 | Website published on GitHub Pages from the `gh-pages` branch (built by GitHub Actions). | Creative director, 2026-11-30 |
 | A-013 | Currency renamed **Penn → Spenn**, symbol **Ꞩ** (U+A7A8, S with oblique stroke) — supersedes P-014. Place names (Penn Street/Avenue, Tower of Penn) unchanged. Glyph supplied by a Noto Sans/Serif subset because the main fonts lack it. | Creative director, 2026-11-30 |
 | A-014 | Custom SMTP email sender configured in Supabase (lifts the built-in ~2 emails/hour limit; Supabase's default custom-SMTP limit is 30/hour, adjustable under Auth → Rate Limits). | Creative director, 2026-11-30 |
+| A-015 | **Monthly rounds** replace weekly seasons (supersedes the weekly part of A-003 and the Sunday reset of A-008): each round ends at 00:00 on the 1st, America/Los_Angeles (12 rounds/year). Everything economic resets; trophies/titles/achievements persist. **Top 100 All-Time BallerJottonians** ranks the sum of Ꞩ gained/lost (final net worth − starting grant) across all rounds plus the live round. Automated Times notices 7 d / 3 d / 24 h / 1 h before each wipe, plus a 24 h notification. The round running on 2026-11-30 was extended to 2027-01-01 08:00 UTC and becomes the December 2026 round. | Creative director, 2026-11-30 |
 
 ## Proposed (in use as reversible defaults — please approve, amend or reject)
 | ID | Decision | Default | Rationale / alternatives |

@@ -164,18 +164,21 @@ try {
   });
   await step('settings & demo season rollover archives results', async () => {
     await page.goto(`${BASE}play/#/app/settings`); // same document: hash navigation, no splash
-    await page.getByRole('button', { name: /End this week now/ }).click();
-    await page.getByRole('button', { name: 'End week' }).click();
-    const recap = page.getByRole('dialog', { name: /Weekly Champion|#\d+ of \d+/ });
+    await page.getByRole('button', { name: /End this round now/ }).click();
+    await page.getByRole('button', { name: 'End round' }).click();
+    const recap = page.getByRole('dialog', { name: /Round Champion|#\d+ of \d+/ });
     await recap.waitFor({ timeout: 10000 });
     await recap.getByText('Biggest splurge').waitFor();
     await recap.getByText("THE REPUBLIC'S HONOURS").waitFor();
     await shot(page, '17-season-recap');
     await recap.getByRole('button', { name: 'See the Hall of Fame' }).click();
-    await page.getByText('Weekly honours').waitFor();
-    await page.getByText('Hall of Fame · your seasons').waitFor();
+    await page.getByText('Round honours').waitFor();
+    await page.getByText('Hall of Fame · your rounds').waitFor();
     await page.getByText(/Collection: 24-Karat Gold Chain/).waitFor();
     await shot(page, '15-archive');
+    await page.goto(`${BASE}play/#/app/richlist/alltime`);
+    await page.getByRole('heading', { name: 'Top 100 All-Time BallerJottonians' }).waitFor();
+    await shot(page, '18-all-time');
   });
   await ctx.close();
 

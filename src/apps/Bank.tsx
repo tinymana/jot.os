@@ -1,5 +1,5 @@
 import { useMemo, type CSSProperties } from 'react';
-import { cashAccount, formatPenn, playerNetWorth, reconcile, type LedgerTx } from '../engine';
+import { cashAccount, formatPenn, roundLabel, playerNetWorth, reconcile, type LedgerTx } from '../engine';
 import { useGame } from '../os/game';
 import type { AppProps } from '../os/registry';
 import { AppHeader, Money } from '../ui/common';
@@ -37,7 +37,7 @@ export default function Bank(_: AppProps) {
       <div className="section" style={{ marginTop: 0 }}>
         <div className="id-card" style={{ background: 'linear-gradient(135deg,#1d2a4f,#0c1326)', color: 'var(--ink)', border: '1px solid rgba(236,201,118,0.35)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="rep" style={{ color: 'var(--gold-400)' }}>CHECKING · SEASON {state.season.id}</span>
+            <span className="rep" style={{ color: 'var(--gold-400)' }}>CHECKING · {roundLabel(state.season).toUpperCase()}</span>
             <PennEmblem size={34} />
           </div>
           <div className="note" style={{ marginTop: 14, color: 'var(--ink-2)' }}>Available cash</div>

@@ -34,7 +34,7 @@ export function Onboarding({ onDone, onCancel }: { onDone: () => void; onCancel:
         <div className="card" style={{ textAlign: 'center' }}>
           <div className="note">The Treasury has deposited your starting grant</div>
           <div style={{ fontSize: 34, fontWeight: 800, color: 'var(--gold-400)', margin: '6px 0' }} className="num">{formatPenn(state.config.startingCash, { whole: true })}</div>
-          <div className="note">Read the news, trade on Robin U, buy something ridiculous on Jotazon, climb the Rich List. The week resets Sunday at midnight (Los Angeles time) and everyone starts equal again.</div>
+          <div className="note">Read the news, trade on Robin U, buy something ridiculous on Jotazon, climb the Rich List. Each round lasts a month: at midnight on the 1st (Los Angeles time) everyone starts equal again — and your Ꞩ gained or lost counts toward the All-Time BallerJottonians.</div>
         </div>
         {mode === 'online'
           ? <p className="note" style={{ textAlign: 'center' }}><span className="online-flag">Online season</span><br />You&rsquo;re in the shared market with real citizens. Spenn is fictional and has no real-world value.</p>

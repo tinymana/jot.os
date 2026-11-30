@@ -9,9 +9,9 @@ import { createMarket, ensureCompanies, stepMarket } from './market';
 import { formatPenn, type Minor } from './money';
 import { articleFor } from './news';
 import { createRivals, rebalanceRivals } from './rivals';
-import { seasonFor } from './season';
+import { roundLabel, seasonFor } from './season';
 import { buyItem, sellItem, type StoreResult } from './store';
-import type { AppNotification, ArchivedSeason, Avatar, Award, AwardId, GameState, InventoryItem, LeaderRow, NewsArticle, Player, PlayerSettings } from './types';
+import type { AllTimeRow, AppNotification, ArchivedSeason, Avatar, Award, AwardId, GameState, InventoryItem, LeaderRow, NewsArticle, Player, PlayerSettings } from './types';
 export type { LeaderRow } from './types';
 import { playerNetWorth, rivalNetWorth } from './valuation';
 
@@ -122,6 +122,7 @@ function runTick(state: GameState, at: number, opts: { quiet?: boolean } = {}) {
     if (out.tick % state.config.candleTicks === 0) sampleEquity(state, at);
     checkPriceAlerts(state, at);
     seasonReminder(state, at);
+    roundAnnouncements(state, at);
   }
   if (out.dayRolled) rebalanceRivals(state.rivals, state.market, state.config);
 }
@@ -146,6 +147,41 @@ export function checkPriceAlerts(state: GameState, at: number) {
   p.priceAlerts = keep;
 }
 
+/** Official wipe notices in the Times ahead of each round's end (automated; no player action needed). */
+export const ROUND_NOTICES: { key: string; ms: number; when: string }[] = [
+  { key: '7d', ms: 7 * 86_400_000, when: 'in 7 days' },
+  { key: '3d', ms: 3 * 86_400_000, when: 'in 3 days' },
+  { key: '24h', ms: 86_400_000, when: 'in 24 hours' },
+  { key: '1h', ms: 3_600_000, when: 'in 1 hour' },
+];
+
+export function roundNoticeArticle(roundId: string, label: string, endMs: number, n: { key: string; when: string }, tick: number, at: number): NewsArticle {
+  return {
+    id: `art_notice_${roundId}_${n.key}`, tick, at, label: 'notice', section: 'markets', eventKind: 'round_notice', tickers: [], major: n.key === '24h' || n.key === '1h',
+    headline: `Treasury notice: the ${label} round closes ${n.when}`,
+    dek: `All balances, shares and possessions will be archived at midnight on the 1st (Los Angeles time). Every citizen then restarts with the same capital.`,
+    body: [
+      `The Treasury of Jottonia reminds all citizens that the ${label} round ends ${new Date(endMs).toUTCString().replace(':00 GMT', ' UTC')}.`,
+      'At the cutoff, every portfolio is valued at the last market prices, final rankings are archived and the round\'s honours are awarded.',
+      'Your result counts toward the Top 100 All-Time BallerJottonians. Trophies, titles and achievements are yours forever; Spenn, shares and possessions are not.',
+    ],
+  };
+}
+
+function roundAnnouncements(state: GameState, at: number) {
+  const left = state.season.endMs - at;
+  if (left <= 0) return;
+  state.announced ??= [];
+  for (const n of ROUND_NOTICES) {
+    const key = `${state.season.id}:${n.key}`;
+    if (left > n.ms || state.announced.includes(key)) continue;
+    // only the most urgent notice that applies; earlier ones are marked done so a late start doesn't spam
+    for (const m of ROUND_NOTICES) if (m.ms >= n.ms) { const k = `${state.season.id}:${m.key}`; if (!state.announced.includes(k)) state.announced.push(k); }
+    state.news.unshift(roundNoticeArticle(state.season.id, roundLabel(state.season, state.config.seasonTimeZone), state.season.endMs, n, state.market.tick, at));
+    state.announced = state.announced.slice(-24);
+  }
+}
+
 export function addPriceAlert(state: GameState, ticker: string, op: 'above' | 'below', price: Minor, now: number): { ok: boolean; error?: string } {
   const p = state.player;
   if (!p) return { ok: false, error: 'no_citizen' };
@@ -162,7 +198,7 @@ export function removePriceAlert(state: GameState, id: string) {
   if (p?.priceAlerts) p.priceAlerts = p.priceAlerts.filter((a) => a.id !== id);
 }
 
-/** A single, factual heads-up 24 hours before the weekly cutoff (no streaks, no guilt). */
+/** A single, factual heads-up 24 hours before the round cutoff (no streaks, no guilt). */
 function seasonReminder(state: GameState, at: number) {
   const p = state.player;
   if (!p || p.settings.notifySeason === false) return;
@@ -171,7 +207,7 @@ function seasonReminder(state: GameState, at: number) {
   p.remindedSeasons ??= [];
   if (p.remindedSeasons.includes(state.season.id)) return;
   p.remindedSeasons = [...p.remindedSeasons.slice(-9), state.season.id];
-  notify(state, { at, kind: 'season', title: 'Season ends in 24 hours', body: 'Sunday at midnight (Los Angeles time) the week is archived and everyone starts fresh.', link: '/app/richlist' });
+  notify(state, { at, kind: 'season', title: 'Round ends in 24 hours', body: 'At midnight on the 1st (Los Angeles time) the round is archived and everyone starts fresh.', link: '/app/richlist' });
 }
 
 function sampleEquity(state: GameState, at: number) {
@@ -310,6 +346,19 @@ export function rank(rows: LeaderRow[], by: 'netWorth' | 'returnPct' | 'fame'): 
  * results and possessions, destroy leftover cash explicitly, then start a fresh, equal season.
  * Lifetime achievements, titles and history persist. Idempotent per season id.
  */
+/** All-time Ꞩ gained/lost for the local citizen: every archived round plus the live round. */
+export function allTimeLocal(state: GameState): AllTimeRow[] {
+  const p = state.player;
+  if (!p) return [];
+  const start = state.config.startingCash;
+  const past = state.archive.map((a) => a.finalNetWorth - start);
+  const live = playerNetWorth(state).total - start;
+  return [{
+    rank: 1, id: p.id, name: p.displayName, avatar: p.avatar, title: p.activeTitle, isPlayer: true,
+    total: past.reduce((s, x) => s + x, 0) + live, rounds: past.length, best: past.length ? Math.max(...past) : 0, live,
+  }];
+}
+
 export const AWARD_TITLES: Record<AwardId, string> = {
   tycoon: 'Top Tycoon', famous: 'Most Famous', trade: 'Best Trade', spender: 'Biggest Spender', active: 'Busiest Trader',
 };
@@ -325,7 +374,7 @@ function biggestPurchaseOf(p: Player): { itemId: string; name: string; price: Mi
   return top ? { itemId: top.itemId, name: CATALOG_BY_ID[top.itemId]?.name ?? top.itemId, price: top.pricePaid } : null;
 }
 
-/** The week's honours across everyone in the season (citizen + demo rivals locally), plus a Times story. */
+/** The round's honours across everyone in the round (citizen + demo rivals locally), plus a Times story. */
 function awardSeason(state: GameState, cutoff: number) {
   const p = state.player!;
   const rows = leaderboard(state);
@@ -345,19 +394,19 @@ function awardSeason(state: GameState, cutoff: number) {
   const spender = [...rows].sort((a, b) => spend(b.id) - spend(a.id))[0];
   add('spender', spender, spender ? spend(spender.id) : 0);
   if (!awards.length) return;
-  state.awards = [{ seasonId: state.season.id, awards }, ...(state.awards ?? [])].slice(0, 6);
-  for (const a of awards) if (a.isPlayer) notify(state, { at: cutoff, kind: 'achievement', title: `You won ${a.title}!`, body: `Season ${state.season.id} honours.`, link: '/app/richlist/archive' });
-  state.news.unshift(awardsArticle(state.season.id, awards, state.market.tick, cutoff));
+  state.awards = [{ seasonId: state.season.id, endMs: state.season.endMs, awards }, ...(state.awards ?? [])].slice(0, 6);
+  for (const a of awards) if (a.isPlayer) notify(state, { at: cutoff, kind: 'achievement', title: `You won ${a.title}!`, body: `${roundLabel(state.season, state.config.seasonTimeZone)} round honours.`, link: '/app/richlist/archive' });
+  state.news.unshift(awardsArticle(state.season.id, awards, state.market.tick, cutoff, roundLabel(state.season, state.config.seasonTimeZone)));
 }
 
-export function awardsArticle(seasonId: string, awards: Award[], tick: number, at: number): NewsArticle {
+export function awardsArticle(seasonId: string, awards: Award[], tick: number, at: number, label = seasonId): NewsArticle {
   const by = (id: AwardId) => awards.find((a) => a.id === id);
   const fmt = (a: Award) => (a.id === 'famous' ? `★ ${a.value.toLocaleString('en-US')}` : a.id === 'active' ? `${a.value} trades` : formatPenn(a.value, { compact: true }));
   const champ = by('tycoon');
   return {
     id: `art_awards_${seasonId}`, tick, at, label: 'brief', section: 'markets', eventKind: 'season_awards', major: true, tickers: [],
-    headline: champ ? `Weekly Champion crowned: ${champ.winnerName} tops the Rich List` : `Season ${seasonId} closes`,
-    dek: `Season ${seasonId} is in the books. The Republic salutes its winners — and a fresh week begins, with everyone starting equal.`,
+    headline: champ ? `Round Champion crowned: ${champ.winnerName} tops the ${label} Rich List` : `The ${label} round closes`,
+    dek: `The ${label} round is in the books. The Republic salutes its winners — and a fresh round begins, with everyone starting equal.`,
     body: [
       ...awards.map((a) => `${a.title}: ${a.winnerName} (${fmt(a)}).`),
       'Fortunes reset at midnight. Glory, however, is forever: trophies and titles stay in the Hall of Fame.',
@@ -380,7 +429,7 @@ export function rolloverSeason(state: GameState, cutoff: number) {
       const rankNw = byNw.findIndex((r) => r.isPlayer) + 1;
       const rankFame = byFame.findIndex((r) => r.isPlayer) + 1;
       const trophies: string[] = [];
-      if (rankNw === 1) trophies.push('Weekly Champion');
+      if (rankNw === 1) trophies.push('Round Champion');
       if (rankNw > 1 && rankNw <= 3) trophies.push('Podium Finish');
       if (rankFame === 1 && me.fame > 0) trophies.push('Most Famous');
       if (me.returnPct >= 0.1) trophies.push('Double-Digit Return');
@@ -400,8 +449,8 @@ export function rolloverSeason(state: GameState, cutoff: number) {
       if (rankNw === 1) unlock(state, 'champion', cutoff);
       notify(state, {
         at: cutoff, kind: 'season',
-        title: `Season ${old.id} has closed`,
-        body: `You finished #${rankNw} of ${rows.length} with ${formatPenn(me.netWorth, { compact: true })}. A new week begins — everyone starts equal.`,
+        title: `The ${roundLabel(old, state.config.seasonTimeZone)} round has closed`,
+        body: `You finished #${rankNw} of ${rows.length} with ${formatPenn(me.netWorth, { compact: true })}. A new round begins — everyone starts equal.`,
         link: '/app/richlist/archive',
       });
     }
@@ -441,8 +490,8 @@ export function deserialize(json: string): GameState | null {
 }
 
 /**
- * DEMO TOOL (local build only): close the current week immediately to preview the rollover.
- * The next season keeps the real Sunday cutoff. Never exposed in competitive modes.
+ * DEMO TOOL (local build only): close the current round immediately to preview the rollover.
+ * The next round keeps the real month-end cutoff. Never exposed in competitive modes.
  */
 export function forceEndSeasonForDemo(state: GameState, now: number) {
   const real = seasonFor(now, state.config);

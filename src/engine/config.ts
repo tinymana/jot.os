@@ -59,7 +59,9 @@ export interface EconomyConfig {
 
   // ---- seasons ----
   seasonTimeZone: string;
-  /** 0 = Sunday. */
+  /** Round length. 'month' (A-015): rounds run from the 1st of each month 00:00 in seasonTimeZone. 'week' kept for tests/legacy. */
+  seasonLength: 'month' | 'week';
+  /** 0 = Sunday (weekly rounds only). */
   seasonResetWeekday: number;
   seasonResetHour: number;
 }
@@ -100,6 +102,7 @@ export const DEFAULT_CONFIG: EconomyConfig = {
   duplicateFameFactor: 0.5,
 
   seasonTimeZone: 'America/Los_Angeles',
+  seasonLength: 'month',
   seasonResetWeekday: 0,
   seasonResetHour: 0,
 };

@@ -52,16 +52,16 @@ describe('Phase 3: season reminder', () => {
   it('sends exactly one factual reminder in the final 24 hours', () => {
     const g = withCitizen();
     advance(g, g.season.endMs - 25 * 3600_000);
-    expect(g.notifications.some((n) => n.title === 'Season ends in 24 hours')).toBe(false);
+    expect(g.notifications.some((n) => n.title === 'Round ends in 24 hours')).toBe(false);
     advance(g, g.season.endMs - 23 * 3600_000);
     advance(g, g.season.endMs - 2 * 3600_000);
-    expect(g.notifications.filter((n) => n.title === 'Season ends in 24 hours').length).toBe(1);
+    expect(g.notifications.filter((n) => n.title === 'Round ends in 24 hours').length).toBe(1);
   });
 
   it('respects the opt-out', () => {
     const g = withCitizen();
     g.player!.settings.notifySeason = false;
     advance(g, g.season.endMs - 2 * 3600_000);
-    expect(g.notifications.some((n) => n.title === 'Season ends in 24 hours')).toBe(false);
+    expect(g.notifications.some((n) => n.title === 'Round ends in 24 hours')).toBe(false);
   });
 });

@@ -52,11 +52,25 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
  * The competition week containing `nowMs`. Boundaries are the configured weekday/hour in the
- * configured time zone (proposed: Sunday 00:00 America/Los_Angeles), stored as UTC instants.
+ * configured time zone, stored as UTC instants.
  */
-export function seasonFor(nowMs: number, cfg: Pick<EconomyConfig, 'seasonTimeZone' | 'seasonResetWeekday' | 'seasonResetHour'>): SeasonInfo {
+type SeasonCfg = Pick<EconomyConfig, 'seasonTimeZone' | 'seasonResetWeekday' | 'seasonResetHour'> & { seasonLength?: 'month' | 'week' };
+
+/**
+ * The competition round containing `nowMs`. Monthly rounds (default, A-015) run from the 1st of the month at
+ * seasonResetHour in seasonTimeZone (America/Los_Angeles) to the 1st of the next month; ids look like "R2027-01".
+ * Weekly rounds (legacy) end on seasonResetWeekday. Boundaries are stored as UTC instants and are DST-safe.
+ */
+export function seasonFor(nowMs: number, cfg: SeasonCfg): SeasonInfo {
   const tz = cfg.seasonTimeZone;
   const p = zonedParts(nowMs, tz);
+  if ((cfg.seasonLength ?? 'month') === 'month') {
+    let y = p.y, m = p.m;
+    let startMs = zonedToUtc(y, m, 1, cfg.seasonResetHour, tz);
+    if (startMs > nowMs) { m -= 1; if (m === 0) { m = 12; y -= 1; } startMs = zonedToUtc(y, m, 1, cfg.seasonResetHour, tz); }
+    const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
+    return { id: `R${y}-${pad(m)}`, startMs, endMs: zonedToUtc(ny, nm, 1, cfg.seasonResetHour, tz) };
+  }
   let back = (p.weekday - cfg.seasonResetWeekday + 7) % 7;
   let start = addDays(p.y, p.m, p.d, -back);
   let startMs = zonedToUtc(start.y, start.m, start.d, cfg.seasonResetHour, tz);
@@ -68,6 +82,11 @@ export function seasonFor(nowMs: number, cfg: Pick<EconomyConfig, 'seasonTimeZon
   const end = addDays(start.y, start.m, start.d, 7);
   const endMs = zonedToUtc(end.y, end.m, end.d, cfg.seasonResetHour, tz);
   return { id: `S${start.y}-${pad(start.m)}-${pad(start.d)}`, startMs, endMs };
+}
+
+/** Player-facing round name, e.g. "December 2026" — the month in which the round ends (handles the extended first round). */
+export function roundLabel(season: Pick<SeasonInfo, 'endMs'>, tz = 'America/Los_Angeles'): string {
+  return new Date(season.endMs - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: tz });
 }
 
 export function formatCountdown(ms: number): string {

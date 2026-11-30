@@ -80,8 +80,8 @@ Payers distribute once per market day: `perShare = round(price × dividendPerDay
 - **Fame:** the *n*-th copy (0-based, counting copies currently owned) grants `floor(fame × 0.5ⁿ)`. Selling removes exactly the fame that copy granted, so fame = Σ fame of owned items and can't be pumped.
 - Owned vs **equipped**: one per slot (outfit, neck, wrist, phone, ride, home); purely cosmetic.
 
-## 9. Seasons
-Boundaries: `seasonFor(now)` finds the most recent Sunday 00:00 in America/Los_Angeles and converts it to UTC (DST-safe). Rollover is **idempotent** (calling it again for an old cutoff is a no-op) — the server version will also use a unique job key. Leftover cash is destroyed through `sys:season_close`, the ledger restarts, and a new grant is issued. Seasons in which the citizen did nothing aren't archived.
+## 9. Rounds (monthly — DECISIONS A-015)
+Boundaries: `seasonFor(now)` finds the most recent 1st-of-month 00:00 in America/Los_Angeles and converts it to UTC (DST-safe); round ids are `R<yyyy>-<mm>` and the player-facing name is the month ("December 2026"). Wipe notices are published in the Times 7 d, 3 d, 24 h and 1 h before the cutoff (only the most urgent if the server was down). **All-Time score** = Σ over archived rounds of (final net worth − starting grant) + the live round's current P/L; top 100 shown. Rollover is **idempotent** (calling it again for an old cutoff is a no-op) — the server version will also use a unique job key. Leftover cash is destroyed through `sys:season_close`, the ledger restarts, and a new grant is issued. Seasons in which the citizen did nothing aren't archived.
 
 ## 10. Offline progression
 The world advances deterministically from the last processed tick to *now* (catch-up cap 20,160 ticks ≈ 14 days at 60 s). Beyond the cap the market "sleeps" (skipped). Locally this runs in the browser; in production a scheduled worker runs every tick.

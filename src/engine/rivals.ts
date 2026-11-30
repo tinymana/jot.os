@@ -15,7 +15,7 @@ const RIVAL_DEFS: Omit<Rival, 'cash' | 'holdings' | 'items' | 'fame' | 'startVal
   { id: 'rv_eddie', name: 'Steady Eddie Penworth', strategy: 'buy_hold', blurb: 'Buys a bit of everything and goes fishing.', avatar: { glyph: 'anchor', color: '#3b6ea8' } },
   { id: 'rv_duchess', name: 'The Dividend Duchess', strategy: 'dividend', blurb: 'Only owns companies that pay her to.', avatar: { glyph: 'crown', color: '#b8892a' } },
   { id: 'rv_max', name: 'Momentum Max', strategy: 'momentum', blurb: 'Chases yesterday\'s winners every morning.', avatar: { glyph: 'rocket', color: '#c0392b' } },
-  { id: 'rv_yolanda', name: 'YOLO Yolanda', strategy: 'yolo', blurb: 'All in. Every week. On one stock.', avatar: { glyph: 'bolt', color: '#8e44ad' } },
+  { id: 'rv_yolanda', name: 'YOLO Yolanda', strategy: 'yolo', blurb: 'All in. Every round. On one stock.', avatar: { glyph: 'bolt', color: '#8e44ad' } },
   { id: 'rv_carl', name: 'Cautious Carl', strategy: 'cautious', blurb: 'Half cash, half biscuits and banks.', avatar: { glyph: 'leaf', color: '#27ae60' } },
   { id: 'rv_baroness', name: 'Baroness Bling', strategy: 'bling', blurb: 'Fame first, returns second.', avatar: { glyph: 'diamond', color: '#d35400' } },
 ];

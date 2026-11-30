@@ -6,7 +6,7 @@ import { CATALOG_BY_ID } from '../engine/catalog';
 import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
 import { DEFAULT_SETTINGS } from '../engine/game';
 import type {
-  AppNotification, ArchivedSeason, Avatar, Candle, CompanyMarket, Execution, GameState, InventoryItem, League, LeaderRow,
+  AllTimeRow, AppNotification, ArchivedSeason, Avatar, Candle, CompanyMarket, Execution, GameState, InventoryItem, League, LeaderRow,
   LedgerTx, NewsArticle, Player, PriceAlert, Regime, SeasonAwards, SeasonInfo,
 } from '../engine/types';
 
@@ -124,6 +124,11 @@ export function applyMe(s: GameState, me: Me): void {
 
 export function applyLeagues(s: GameState, leagues: League[]): void {
   s.remote = { ...(s.remote ?? emptyMirror().remote!), leagues: leagues.map((l) => ({ ...l, members: l.members.map((m) => ({ ...m, netWorth: Number(m.netWorth) })) })) };
+}
+
+export function applyAllTime(s: GameState, data: { rows: AllTimeRow[]; me: AllTimeRow | null }): void {
+  const fix = (r: AllTimeRow) => ({ ...r, total: Number(r.total), best: Number(r.best), live: Number(r.live), rounds: Number(r.rounds), rank: Number(r.rank) });
+  s.remote = { ...(s.remote ?? emptyMirror().remote!), allTime: { rows: data.rows.map(fix), me: data.me ? fix(data.me) : null } };
 }
 
 export function applyAwards(s: GameState, awards: SeasonAwards[]): void {
