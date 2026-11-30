@@ -6,6 +6,8 @@ const GLYPH: Record<string, string> = {
   tee: 'bag', tracksuit: 'bag', suit: 'id', chain: 'chain', grill: 'diamond', watch: 'watch', watch_gold: 'watch',
   case: 'id', tv: 'news', throne: 'crown', aquarium: 'ship', painting: 'sun', bull: 'trophy', scooter: 'bolt',
   car: 'car', yacht: 'ship', penthouse: 'building', island: 'leaf', star: 'star', moon: 'moon',
+  sneakers: 'bag', coat: 'id', cufflinks: 'diamond', tiara: 'crown', bathtub: 'home', chandelier: 'spark', cat: 'star',
+  jetski: 'bolt', helicopter: 'rocket', submarine: 'anchor', castle: 'building', toilet: 'crown', rocket: 'rocket',
 };
 const RARITY: Record<CatalogItem['rarity'], [string, string]> = {
   common: ['#2b3657', '#1a2240'],

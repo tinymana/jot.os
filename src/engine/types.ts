@@ -34,7 +34,7 @@ export type MarketEventKind =
   | 'analyst_upgrade' | 'analyst_downgrade'
   | 'rumor' | 'rumor_confirmed' | 'rumor_denied'
   | 'sector_boom' | 'supply_disruption'
-  | 'macro_rate_cut' | 'macro_rate_hike' | 'macro_gdp_beat' | 'macro_gdp_miss' | 'macro_gold_rush'
+  | 'macro_rate_cut' | 'macro_rate_hike' | 'macro_gdp_beat' | 'macro_gdp_miss' | 'macro_gold_rush' | 'macro_tax_hike' | 'ipo'
   | 'regime_change' | 'dividend' | 'circuit_halt' | 'daily_brief';
 
 export interface MarketEvent {
@@ -144,6 +144,8 @@ export interface FameEvent { at: number; delta: number; reason: string }
 
 export interface Avatar { glyph: string; color: string }
 
+export interface PriceAlert { id: string; ticker: string; op: 'above' | 'below'; price: Minor; createdAt: number }
+
 export interface PlayerSettings {
   wallpaper: string;
   textScale: number;
@@ -153,6 +155,7 @@ export interface PlayerSettings {
   notifyDividends: boolean;
   banners: boolean;
   quietHours: boolean;
+  notifySeason?: boolean;
 }
 
 export interface Player {
@@ -181,6 +184,10 @@ export interface Player {
   settings: PlayerSettings;
   bestNetWorth: Minor;
   bestReturn: number;
+  /** One-shot price alerts (optional for saves from before Phase 3). */
+  priceAlerts?: PriceAlert[];
+  /** Seasons for which the 24-hour reminder was already sent. */
+  remindedSeasons?: string[];
 }
 
 export interface SeasonInfo { id: string; startMs: number; endMs: number }
@@ -218,7 +225,7 @@ export interface Rival {
 export interface AppNotification {
   id: string;
   at: number;
-  kind: 'fill' | 'dividend' | 'news' | 'achievement' | 'season' | 'system';
+  kind: 'fill' | 'dividend' | 'news' | 'achievement' | 'season' | 'system' | 'alert';
   title: string;
   body: string;
   link?: string;
@@ -230,12 +237,16 @@ export interface LeaderRow {
   netWorth: Minor; returnPct: number; fame: number; blurb?: string; title?: string | null;
 }
 
+export interface LeagueMember extends LeaderRow { playing: boolean }
+export interface League { id: string; name: string; inviteCode: string; isOwner: boolean; members: LeagueMember[] }
+
 /** Online mode only: values the server publishes so the client never needs the secret seed. */
 export interface RemoteData {
   earnings: Record<string, number>;
   leaderboard: LeaderRow[];
   audit: { ok: boolean; journal?: number; cached?: number };
   serverOffsetMs: number;
+  leagues?: League[];
 }
 
 export interface GameState {

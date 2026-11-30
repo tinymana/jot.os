@@ -6,8 +6,8 @@ import { CATALOG_BY_ID } from '../engine/catalog';
 import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
 import { DEFAULT_SETTINGS } from '../engine/game';
 import type {
-  AppNotification, ArchivedSeason, Avatar, Candle, CompanyMarket, Execution, GameState, InventoryItem, LeaderRow,
-  LedgerTx, NewsArticle, Player, Regime, SeasonInfo,
+  AppNotification, ArchivedSeason, Avatar, Candle, CompanyMarket, Execution, GameState, InventoryItem, League, LeaderRow,
+  LedgerTx, NewsArticle, Player, PriceAlert, Regime, SeasonInfo,
 } from '../engine/types';
 
 export interface Snapshot {
@@ -43,6 +43,7 @@ export interface Me {
   equity?: { t: number; v: number }[];
   notifications?: AppNotification[];
   archive?: ArchivedSeason[];
+  alerts?: PriceAlert[];
 }
 
 const RAW_KEEP = 240;
@@ -111,6 +112,7 @@ export function applyMe(s: GameState, me: Me): void {
     titles: p.titles ?? ['Citizen'], activeTitle: p.activeTitle, dividendsReceived: Number(a.dividends), tradesCount: a.trades,
     equityHistory: me.equity ?? [], tutorial: p.tutorial ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(p.settings as object) }, bestNetWorth: Number(a.bestNetWorth), bestReturn: a.bestReturn,
+    priceAlerts: (me.alerts ?? []).map((x) => ({ ...x, price: Number(x.price) })),
   };
   s.ledger = { seq: me.ledger?.length ?? 0, txs: me.ledger ?? [], balances: { [`cash:${a.id}`]: Number(a.cash) } };
   s.notifications = me.notifications ?? [];
@@ -118,6 +120,10 @@ export function applyMe(s: GameState, me: Me): void {
     ...x, possessions: x.possessions.map((ps) => ({ ...ps, name: CATALOG_BY_ID[ps.itemId]?.name ?? ps.itemId })),
   }));
   s.remote = { ...(s.remote ?? emptyMirror().remote!), audit: a.audit };
+}
+
+export function applyLeagues(s: GameState, leagues: League[]): void {
+  s.remote = { ...(s.remote ?? emptyMirror().remote!), leagues: leagues.map((l) => ({ ...l, members: l.members.map((m) => ({ ...m, netWorth: Number(m.netWorth) })) })) };
 }
 
 export function applyLeaderboard(s: GameState, rows: LeaderRow[]): void {

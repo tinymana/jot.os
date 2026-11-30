@@ -4,7 +4,7 @@ import { penn, type Minor } from './money';
  * Every tunable economic number lives here, versioned. All values are PROPOSED
  * (see DECISIONS.md) and must not be treated as locked rules until approved.
  */
-export const ECONOMY_VERSION = '0.1.0-proposed';
+export const ECONOMY_VERSION = '0.2.0';
 
 export interface EconomyConfig {
   version: string;

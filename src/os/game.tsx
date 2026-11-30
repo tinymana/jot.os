@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  advance, createGame, deserialize, forceEndSeasonForDemo, leaderboard as localLeaderboard, markArticleRead, placeOrder,
+  addPriceAlert, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, markArticleRead, placeOrder,
   purchaseItem, registerCitizen, resellItem, sanitizeName, serialize, toggleEquip, toggleWatch,
-  type Avatar, type GameState, type InventoryItem, type LeaderRow, type Minor, type OrderRequest, type OrderResult,
+  type Avatar, type GameState, type InventoryItem, type League, type LeaderRow, type Minor, type OrderRequest, type OrderResult,
   type PlayerSettings, type StoreResult,
 } from '../engine';
 import { rpc, supabase } from '../online/client';
-import { applyLeaderboard, applyMe, applySnapshot, emptyMirror, type Me, type Snapshot } from '../online/mirror';
+import { applyLeaderboard, applyLeagues, applyMe, applySnapshot, emptyMirror, type Me, type Snapshot } from '../online/mirror';
 
 export type Mode = 'local' | 'online';
 /** Why the mode was switched: open the sign-in form, or jump straight into the offline demo. */
@@ -25,6 +25,12 @@ export interface Actions {
   updateProfile(patch: { displayName?: string; avatar?: Avatar; activeTitle?: string }): Promise<{ ok: boolean; error?: string }>;
   markTutorial(key: 'rich_list'): Promise<void>;
   markNotificationsRead(): Promise<void>;
+  addAlert(ticker: string, op: 'above' | 'below', price: Minor): Promise<{ ok: boolean; error?: string }>;
+  removeAlert(id: string): Promise<void>;
+  /** Friend leagues are online-only. */
+  createLeague(name: string): Promise<{ ok: boolean; error?: string; league?: League }>;
+  joinLeague(code: string): Promise<{ ok: boolean; error?: string; league?: League }>;
+  leaveLeague(id: string): Promise<{ ok: boolean; error?: string }>;
   /** Local: erase this browser's data. Online: sign out. */
   reset(): Promise<void>;
   /** Local demo only. */
@@ -148,6 +154,11 @@ function LocalProvider({ children, switchMode, intent }: { children: ReactNode; 
     },
     async markTutorial(key) { act((s) => { if (s.player) s.player.tutorial[key] = true; }); },
     async markNotificationsRead() { act((s) => s.notifications.forEach((n) => { n.read = true; })); },
+    async addAlert(ticker, op, price) { return act((s, t) => addPriceAlert(s, ticker, op, price, t)); },
+    async removeAlert(id) { act((s) => removePriceAlert(s, id)); },
+    async createLeague() { return { ok: false, error: 'online_only' }; },
+    async joinLeague() { return { ok: false, error: 'online_only' }; },
+    async leaveLeague() { return { ok: false, error: 'online_only' }; },
     async reset() {
       safeRemove(STORAGE_KEY);
       ref.current = createGame(randomSeed(), Date.now());
@@ -199,7 +210,9 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
   }, [bump]);
 
   const refreshBoard = useCallback(async () => {
-    applyLeaderboard(ref.current, await rpc<LeaderRow[]>('jotos_leaderboard'));
+    const [rows, leagues] = await Promise.all([rpc<LeaderRow[]>('jotos_leaderboard'), rpc<League[]>('jotos_my_leagues').catch(() => null)]);
+    applyLeaderboard(ref.current, rows);
+    if (leagues) applyLeagues(ref.current, leagues);
     bump();
   }, [bump]);
 
@@ -318,6 +331,31 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
       if (!ref.current.notifications.some((n) => !n.read)) return;
       ref.current.notifications.forEach((n) => { n.read = true; }); bump();
       await rpc('jotos_mark_notifications_read');
+    },
+    async addAlert(ticker, op, price) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_add_alert', { p_ticker: ticker, p_op: op, p_price: price });
+      if (r.ok) await refreshMe();
+      return r;
+    },
+    async removeAlert(id) {
+      const p = ref.current.player;
+      if (p?.priceAlerts) { p.priceAlerts = p.priceAlerts.filter((a) => a.id !== id); bump(); }
+      await rpc('jotos_remove_alert', { p_id: id });
+    },
+    async createLeague(name) {
+      const r = await rpc<{ ok: boolean; error?: string; league?: League }>('jotos_create_league', { p_name: name });
+      if (r.ok) await refreshBoard();
+      return r;
+    },
+    async joinLeague(code) {
+      const r = await rpc<{ ok: boolean; error?: string; league?: League }>('jotos_join_league', { p_code: code });
+      if (r.ok) await refreshBoard();
+      return r;
+    },
+    async leaveLeague(id) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_leave_league', { p_league: id });
+      await refreshBoard();
+      return r;
     },
     async reset() {
       await supabase().auth.signOut();

@@ -4,7 +4,7 @@ import { balanceOf, cashAccount, postTx, SYS } from './ledger';
 import { applyBps, type Minor } from './money';
 import type { GameState, InventoryItem } from './types';
 
-export type StoreError = 'no_citizen' | 'unknown_item' | 'insufficient_funds' | 'limit_reached' | 'not_owned';
+export type StoreError = 'no_citizen' | 'unknown_item' | 'insufficient_funds' | 'limit_reached' | 'not_owned' | 'rate_limited';
 
 export const STORE_ERROR_TEXT: Record<StoreError, string> = {
   no_citizen: 'You need a Citizen ID to shop.',
@@ -12,6 +12,7 @@ export const STORE_ERROR_TEXT: Record<StoreError, string> = {
   insufficient_funds: 'Not enough cash. Sell something or make a better trade.',
   limit_reached: 'You already own the maximum number of these this season.',
   not_owned: 'You don\'t own that item.',
+  rate_limited: 'Easy there — too many purchases in a minute. Try again shortly.',
 };
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; error: StoreError };

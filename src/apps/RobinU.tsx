@@ -17,10 +17,11 @@ export const robinTheme = {
 } as CSSProperties;
 
 export default function RobinU({ sub }: AppProps) {
+  const { state } = useGame();
   const [view, arg] = sub;
   return (
     <div className="app-scroll" style={robinTheme}>
-      {view === 'stock' && arg && COMPANY_BY_TICKER[arg] ? <StockDetail ticker={arg} />
+      {view === 'stock' && arg && COMPANY_BY_TICKER[arg] && state.market.companies[arg] ? <StockDetail ticker={arg} />
         : view === 'activity' ? <Activity />
           : <Portfolio />}
     </div>
@@ -36,8 +37,10 @@ function Portfolio() {
   const positions = Object.values(p.positions);
   const todayPnl = positions.reduce((s, pos) => s + pos.qty * dayChange(state.market, pos.ticker).abs, 0);
   const points: Point[] = p.equityHistory.length > 1 ? p.equityHistory : [];
-  const movers = useMemo(() => COMPANIES.map((c) => ({ c, ch: dayChange(state.market, c.ticker).pct })).sort((a, b) => b.ch - a.ch), [state.market.tick]); // eslint-disable-line
-  const results = COMPANIES.filter((c) => !q || `${c.ticker} ${c.name} ${SECTORS[c.sector].label}`.toLowerCase().includes(q.toLowerCase()));
+  // Only companies actually listed in this market (online, the server lists new companies via IPO).
+  const listed = COMPANIES.filter((c) => state.market.companies[c.ticker]);
+  const movers = useMemo(() => listed.map((c) => ({ c, ch: dayChange(state.market, c.ticker).pct })).sort((a, b) => b.ch - a.ch), [state.market.tick]); // eslint-disable-line
+  const results = listed.filter((c) => !q || `${c.ticker} ${c.name} ${SECTORS[c.sector].label}`.toLowerCase().includes(q.toLowerCase()));
   const stale = now - state.market.lastTickAt > state.config.tickMs * 3;
 
   return (
@@ -128,6 +131,7 @@ function StockRow({ ticker }: { ticker: string }) {
   const nav = useNav();
   const c = COMPANY_BY_TICKER[ticker];
   const cm = state.market.companies[ticker];
+  if (!c || !cm) return null;
   const ch = dayChange(state.market, ticker);
   const spark = cm.raw.slice(-60).map((v, i) => ({ t: i, v }));
   return (
@@ -152,6 +156,8 @@ function StockDetail({ ticker }: { ticker: string }) {
   const p = state.player!;
   const [range, setRange] = useState<Range>('4H');
   const [side, setSide] = useState<Side | null>(null);
+  const [alertOpen, setAlertOpen] = useState(false);
+  const myAlerts = (p.priceAlerts ?? []).filter((a) => a.ticker === ticker);
   const ch = dayChange(state.market, ticker);
   const pos = p.positions[ticker];
   const halted = state.market.tick < cm.haltedUntilTick;
@@ -174,7 +180,10 @@ function StockDetail({ ticker }: { ticker: string }) {
   return (
     <>
       <AppHeader back title={<span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><CompanyBadge ticker={c.ticker} color={c.color} size={34} />{c.ticker}</span>}
-        right={<button className="btn small secondary" aria-pressed={watching} onClick={() => actions.toggleWatch(ticker)}>{watching ? '★ Watching' : '☆ Watch'}</button>} />
+        right={<div style={{ display: 'flex', gap: 6 }}>
+          <button className="btn small secondary" onClick={() => setAlertOpen(true)} aria-label={`Price alerts for ${ticker}${myAlerts.length ? `, ${myAlerts.length} set` : ''}`}><Icon name="bell" size={16} />{myAlerts.length ? ` ${myAlerts.length}` : ''}</button>
+          <button className="btn small secondary" aria-pressed={watching} onClick={() => actions.toggleWatch(ticker)}>{watching ? '★ Watching' : '☆ Watch'}</button>
+        </div>} />
       <div className="section" style={{ marginTop: 0 }}>
         <div className="note">{c.name} · {SECTORS[c.sector].label}</div>
         <div style={{ fontSize: '2.2em', fontWeight: 800 }} className="num">{formatPenn(cm.price)}</div>
@@ -241,6 +250,7 @@ function StockDetail({ ticker }: { ticker: string }) {
         </div>
       </div>
       {side && <OrderSheet ticker={ticker} initialSide={side} onClose={() => setSide(null)} />}
+      {alertOpen && <AlertSheet ticker={ticker} onClose={() => setAlertOpen(false)} />}
     </>
   );
 }
@@ -309,6 +319,52 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
         )}
         <button className="btn" onClick={submit} disabled={busy || pv.errors.length > 0}>Confirm {side === 'buy' ? 'purchase' : 'sale'}</button>
         <p className="note">Quote for market tick #{pv.quote.tick}. If the market ticks before you confirm, you&rsquo;ll be asked to review the new price. Large orders move the price against you; a buy-then-sell round trip always costs the spread, slippage and fees.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+function AlertSheet({ ticker, onClose }: { ticker: string; onClose: () => void }) {
+  const { state, actions } = useGame();
+  const price = state.market.companies[ticker].price;
+  const [op, setOp] = useState<'above' | 'below'>('above');
+  const [text, setText] = useState((price / 100).toFixed(2));
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const alerts = (state.player?.priceAlerts ?? []).filter((a) => a.ticker === ticker);
+  const minor = Math.round(Number(text.replace(/[^\d.]/g, '')) * 100);
+  const valid = Number.isSafeInteger(minor) && minor > 0;
+  const ERR: Record<string, string> = { too_many: 'You can have up to 10 alerts. Remove one first.', invalid_price: 'Enter a price above zero.', unknown_ticker: 'Unknown stock.' };
+  return (
+    <Sheet onClose={onClose} label={`Price alerts for ${ticker}`}>
+      <div style={robinTheme}>
+        <h2 style={{ margin: '0 0 4px' }}>Price alert · {ticker}</h2>
+        <p className="note" style={{ marginTop: 0 }}>Now {formatPenn(price)}. We&rsquo;ll notify you once when the price crosses your level, then the alert clears.</p>
+        <Segmented label="Alert direction" value={op} onChange={setOp} options={[{ value: 'above', label: 'Rises to' }, { value: 'below', label: 'Falls to' }]} />
+        <label htmlFor="alert-price" style={{ display: 'block', fontWeight: 600, margin: '14px 0 6px' }}>Price (P)</label>
+        <input id="alert-price" className="input num" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} />
+        {msg && <p role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)' }}>{msg.text}</p>}
+        <button className="btn" style={{ marginTop: 12 }} disabled={!valid || busy} onClick={async () => {
+          setBusy(true);
+          try {
+            const r = await actions.addAlert(ticker, op, minor);
+            setMsg(r.ok ? { ok: true, text: `Alert set: ${ticker} ${op === 'above' ? '≥' : '≤'} ${formatPenn(minor)}` } : { ok: false, text: ERR[r.error ?? ''] ?? 'Could not set that alert.' });
+          } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
+        }}>Set alert</button>
+        {alerts.length > 0 && (
+          <>
+            <h3 className="section-title" style={{ marginTop: 18 }}>Active alerts</h3>
+            <ul className="list">
+              {alerts.map((a) => (
+                <li key={a.id} className="row" style={{ cursor: 'default' }}>
+                  <Icon name="bell" size={18} />
+                  <span className="grow">{a.op === 'above' ? 'Rises to' : 'Falls to'} <strong className="num">{formatPenn(a.price)}</strong></span>
+                  <button className="btn small secondary" onClick={() => actions.removeAlert(a.id)} aria-label={`Remove alert at ${formatPenn(a.price)}`}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </Sheet>
   );

@@ -16,26 +16,42 @@ const REGIME_ORDER: Regime[] = ['calm', 'bull', 'bear', 'volatile'];
 /** Weak pull of fundamentals back toward their reference so a persistent market stays playable for months. */
 const FUNDAMENTAL_PULL_PER_DAY = 0.01;
 
+function newCompanyMarket(c: CompanyDef, at: number): CompanyMarket {
+  return {
+    ticker: c.ticker,
+    fundamental: Math.log(c.refPrice),
+    transient: 0,
+    price: c.refPrice,
+    dayOpen: c.refPrice,
+    dayHigh: c.refPrice,
+    dayLow: c.refPrice,
+    raw: [c.refPrice],
+    rawT: [at],
+    candles: [],
+    pendingImpact: 0,
+    haltedUntilTick: -1,
+    dayVolume: 0,
+  };
+}
+
 export function createMarket(startAt: number): MarketState {
   const companies: Record<string, CompanyMarket> = {};
-  for (const c of COMPANIES) {
-    companies[c.ticker] = {
-      ticker: c.ticker,
-      fundamental: Math.log(c.refPrice),
-      transient: 0,
-      price: c.refPrice,
-      dayOpen: c.refPrice,
-      dayHigh: c.refPrice,
-      dayLow: c.refPrice,
-      raw: [c.refPrice],
-      rawT: [startAt],
-      candles: [],
-      pendingImpact: 0,
-      haltedUntilTick: -1,
-      dayVolume: 0,
-    };
-  }
+  for (const c of COMPANIES) companies[c.ticker] = newCompanyMarket(c, startAt);
   return { tick: 0, lastTickAt: startAt, regime: 'calm', companies, pendingRumors: [] };
+}
+
+/**
+ * List any companies added to the universe since this market was created (an IPO at the reference price).
+ * No history is invented: a new listing's chart starts at its IPO. Returns IPO events to publish as news.
+ */
+export function ensureCompanies(market: MarketState): MarketEvent[] {
+  const events: MarketEvent[] = [];
+  for (const c of COMPANIES) {
+    if (market.companies[c.ticker]) continue;
+    market.companies[c.ticker] = newCompanyMarket(c, market.lastTickAt);
+    events.push({ id: `ipo_${c.ticker}`, tick: market.tick, at: market.lastTickAt, kind: 'ipo', ticker: c.ticker, impact: 0, data: { price: c.refPrice } });
+  }
+  return events;
 }
 
 // ------------------------------------------------------------------ quotes
@@ -114,11 +130,13 @@ export interface TickOutput {
   dayRolled: boolean;
 }
 
+// Phase 3 balance (economy 0.2.0): flops up / contract wins down so unscheduled news is close to zero-mean.
 const COMPANY_EVENT_WEIGHTS: [MarketEventKind, number][] = [
-  ['product_launch', 22], ['product_flop', 14], ['scandal', 9], ['contract_win', 20],
+  ['product_launch', 22], ['product_flop', 17], ['scandal', 9], ['contract_win', 17],
   ['analyst_upgrade', 11], ['analyst_downgrade', 11], ['rumor', 13],
 ];
-const MACRO_KINDS: MarketEventKind[] = ['macro_rate_cut', 'macro_rate_hike', 'macro_gdp_beat', 'macro_gdp_miss', 'macro_gold_rush'];
+// Balanced: three positive, three negative macro stories.
+const MACRO_KINDS: MarketEventKind[] = ['macro_rate_cut', 'macro_rate_hike', 'macro_gdp_beat', 'macro_gdp_miss', 'macro_gold_rush', 'macro_tax_hike'];
 
 function weighted<T>(seed: number, items: [T, number][], ...keys: number[]): T {
   const total = items.reduce((s, [, w]) => s + w, 0);

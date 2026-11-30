@@ -144,7 +144,7 @@ function NotificationCenter({ onClose }: { onClose: () => void }) {
         {state.notifications.length === 0 && <div className="empty">Nothing yet. Trades, dividends, big news and achievements show up here.</div>}
         {state.notifications.slice(0, 60).map((n) => (
           <button key={n.id} className={`nc-item ${n.read ? '' : 'unread'}`} onClick={() => { onClose(); if (n.link) nav.go(n.link); }}>
-            <Icon name={n.kind === 'fill' ? 'chart' : n.kind === 'dividend' ? 'coin' : n.kind === 'news' ? 'news' : n.kind === 'achievement' ? 'trophy' : 'calendar'} size={22} style={{ color: 'var(--gold-400)', flex: 'none', marginTop: 2 }} />
+            <Icon name={n.kind === 'fill' ? 'chart' : n.kind === 'dividend' ? 'coin' : n.kind === 'news' ? 'news' : n.kind === 'achievement' ? 'trophy' : n.kind === 'alert' ? 'bell' : 'calendar'} size={22} style={{ color: 'var(--gold-400)', flex: 'none', marginTop: 2 }} />
             <span style={{ minWidth: 0 }}>
               <span style={{ display: 'block', fontWeight: 700, fontSize: '0.9em' }}>{n.title}</span>
               <span style={{ display: 'block', fontSize: '0.85em', color: 'var(--ink-2)' }}>{n.body}</span>

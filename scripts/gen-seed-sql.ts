@@ -16,5 +16,6 @@ insert into jotos.achievements (id, name, description, title) values
 ${ach}
 on conflict (id) do update set name = excluded.name, description = excluded.description, title = excluded.title;
 `;
-writeFileSync('supabase/migrations/20261130120300_jotos_seed.sql', sql);
-console.log('wrote seed migration', CATALOG.length, 'items', ACHIEVEMENTS.length, 'achievements');
+const out = process.argv[2] ?? 'supabase/migrations/20261130120300_jotos_seed.sql';
+writeFileSync(out, sql);
+console.log('wrote', out, CATALOG.length, 'items', ACHIEVEMENTS.length, 'achievements');

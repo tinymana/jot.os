@@ -47,6 +47,12 @@ function Phone() {
     }
   }, [mode, online, stage, state.player]);
   useEffect(() => { if (mode === 'local' && !state.player && stage === 'os') setStage('title'); }, [mode, state.player, stage]);
+  // An invite link opened before signing in: take the citizen to the join screen once they're in.
+  useEffect(() => {
+    if (mode !== 'online' || stage !== 'os' || !state.player) return;
+    const code = prefs.get<string>('pendingInvite', '');
+    if (code && !window.location.hash.includes('/join/')) window.location.hash = `/app/richlist/join/${code}`;
+  }, [mode, stage, state.player]);
 
   let content;
   if (stage === 'splash') {
@@ -78,7 +84,14 @@ function Phone() {
   );
 }
 
+function rememberInvite() {
+  const m = /#\/app\/richlist\/join\/([A-Za-z0-9]{6})/.exec(window.location.hash);
+  if (m) prefs.set('pendingInvite', m[1].toUpperCase());
+  return !!m;
+}
+
 function initialMode(): Mode {
+  if (rememberInvite()) return 'online';
   if (hasOnlineHint()) return 'online';
   return prefs.get<Mode>('mode', 'local');
 }

@@ -19,7 +19,7 @@ export interface OrderRequest {
 
 export type OrderError =
   | 'no_citizen' | 'unknown_ticker' | 'invalid_quantity' | 'halted' | 'stale_quote'
-  | 'insufficient_funds' | 'insufficient_shares' | 'too_large' | 'proceeds_below_fee';
+  | 'insufficient_funds' | 'insufficient_shares' | 'too_large' | 'proceeds_below_fee' | 'rate_limited';
 
 export const ORDER_ERROR_TEXT: Record<OrderError, string> = {
   no_citizen: 'You need a Citizen ID to trade.',
@@ -31,6 +31,7 @@ export const ORDER_ERROR_TEXT: Record<OrderError, string> = {
   insufficient_shares: 'You don\'t own that many shares.',
   too_large: 'Order exceeds the liquidity limit for this stock. Try a smaller size.',
   proceeds_below_fee: 'Sale proceeds would not cover the trading fee.',
+  rate_limited: 'Slow down, tycoon — too many orders in a minute. Try again shortly.',
 };
 
 export interface OrderPreview {

@@ -5,7 +5,7 @@
  */
 import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
 import { COMPANIES, COMPANY_BY_TICKER } from '../engine/companies';
-import { applyOrderPressure, createMarket, getQuote, nextEarningsTick, spreadBpsFor, stepMarket } from '../engine/market';
+import { applyOrderPressure, createMarket, ensureCompanies, getQuote, nextEarningsTick, spreadBpsFor, stepMarket } from '../engine/market';
 import { articleFor } from '../engine/news';
 import { seasonFor } from '../engine/season';
 import type { Candle, MarketState, NewsArticle, SeasonInfo } from '../engine/types';
@@ -119,6 +119,13 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
   const season = load.season;
   const fromTick = Number(load.tick);
 
+  // New companies in the universe IPO into the live market (no invented history).
+  const ipoNews: NewsArticle[] = [];
+  for (const e of ensureCompanies(market)) {
+    const a = articleFor(e, seed, market, config);
+    if (a) ipoNews.push(a);
+  }
+
   // Aggregate citizen order flow from the tick that is closing becomes bounded, decaying impact.
   for (const [ticker, flow] of Object.entries(load.pressure ?? {})) {
     if (flow && COMPANY_BY_TICKER[ticker]) applyOrderPressure(market, config, ticker, flow > 0 ? 'buy' : 'sell', Math.abs(Number(flow)));
@@ -132,7 +139,7 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
   const n = Math.max(0, Math.min(due, MAX_TICKS_PER_RUN));
   const ticks: TickRow[] = [];
   const touched = new Map<string, CandleRow>();
-  const news: NewsArticle[] = [];
+  const news: NewsArticle[] = [...ipoNews];
   const dividends: StepPayload['dividends'] = [];
   let sampleEquity = false;
   let rollover: SeasonInfo | undefined;

@@ -77,3 +77,17 @@ describe('market worker (server)', () => {
     expect(s).not.toMatch(/fundamental|transient|pendingImpact|isTrue/);
   });
 });
+
+describe('market worker: IPO of new listings', () => {
+  it('lists companies missing from the stored world and publishes IPO stories', () => {
+    const init = buildInit(21, T0);
+    const load = loadFrom(init);
+    delete load.market!.companies.HIVE;
+    delete load.market!.companies.LIFT;
+    const step = buildStep(load, init.lastTickAt + DEFAULT_CONFIG.tickMs)!;
+    expect(step.market.companies.HIVE).toBeDefined();
+    expect(step.quotes.find((q) => q.ticker === 'LIFT')).toBeDefined();
+    expect(step.news.filter((a) => a.eventKind === 'ipo').map((a) => a.tickers[0]).sort()).toEqual(['HIVE', 'LIFT']);
+    expect(step.ticks.filter((t) => t[0] === 'HIVE').length).toBe(1);
+  });
+});

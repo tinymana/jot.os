@@ -1,7 +1,7 @@
 import { COMPANIES, COMPANY_BY_TICKER, SECTORS, type Sector } from './companies';
 import type { EconomyConfig } from './config';
 import { REGIME_LABEL } from './market';
-import { formatPct } from './money';
+import { formatPct, formatPenn } from './money';
 import { pickIndex, STREAM, strKey } from './rng';
 import type { MarketEvent, MarketState, NewsArticle, NewsLabel } from './types';
 
@@ -54,6 +54,9 @@ const COMPANY_TPL: Partial<Record<MarketEvent['kind'], Tpl[]>> = {
   rumor_denied: [
     { h: '{name} denies {rumor} reports', d: 'Company calls earlier chatter "pure fiction".', b: ['{name} ({ticker}) has formally denied rumors of {rumor}.', 'Shares moved as traders unwound earlier bets.'] },
   ],
+  ipo: [
+    { h: '{name} ({ticker}) lists on the Jottonia Exchange', d: 'Shares open at {price} as Penn Street welcomes a new listing.', b: ['{name} began trading today under the ticker {ticker}, opening at {price} a share.', 'CEO {ceo} rang the opening bell, promising investors "{tagline}"', 'New listings have no trading history yet. Prices can move sharply in the first days.'] },
+  ],
   circuit_halt: [
     { h: 'Trading halted in {ticker} after sharp move', d: 'Circuit breaker pauses trading briefly.', b: ['The Jottonia Exchange paused trading in {name} ({ticker}) after a rapid price move.', 'Trading is expected to resume shortly. Orders cannot be placed during a halt.'] },
   ],
@@ -76,6 +79,7 @@ const MACRO_TPL: Record<string, Tpl> = {
   macro_rate_hike: { h: 'Central Bank raises rates to cool exuberance', d: 'Markets wobble as borrowing costs climb.', b: ['The Central Bank of Jottonia raised rates, warning that "the Republic is having slightly too much fun."', 'Higher rates tend to pressure the broad market.'] },
   macro_gdp_beat: { h: 'Jottonian economy grows faster than expected', d: 'GDP figures beat forecasts.', b: ['The Ministry of Statistics reported growth ahead of expectations, driven by luxury spending.', 'Economists called the figures "suspiciously excellent."'] },
   macro_gdp_miss: { h: 'Growth slows as Jottonians tighten belts', d: 'GDP undershoots forecasts.', b: ['Economic growth came in below forecasts as citizens reportedly bought only one yacht each.', 'The broad market reacted to the softer data.'] },
+  macro_tax_hike: { h: 'Senate passes surprise Luxury Tax', d: 'A new levy on yachts and moon deeds spooks the market.', b: ['The Jottonian Senate narrowly approved a tax on "excessive splendour", effective immediately.', 'Investors fear spending on superyachts and gold-plated everything could cool.'] },
   macro_gold_rush: { h: 'Gold hits record; Republic celebrates', d: 'In Gold We Trust — and today, gold trusted us back.', b: ['The price of gold reached a new high, buoying confidence across Jottonian markets.', 'The National Mint declared an unofficial holiday.'] },
 };
 
@@ -95,12 +99,12 @@ export function articleFor(
     const rumorKey = e.relatesTo ? strKey(e.relatesTo) : k;
     const up = (e.data?.direction ?? 'up') === 'up';
     const rumor = fill(pick(seed, up ? RUMOR_UP : RUMOR_DOWN, rumorKey, 3), { product: pick(seed, c.products, rumorKey, 2) });
-    const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor };
-    const label: NewsLabel = e.kind === 'rumor' ? 'rumor' : e.kind === 'rumor_denied' ? 'denied' : e.kind === 'circuit_halt' ? 'notice' : 'confirmed';
+    const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor, tagline: c.tagline.replace(/\.$/, ''), price: formatPenn(Number(e.data?.price ?? c.refPrice)) };
+    const label: NewsLabel = e.kind === 'rumor' ? 'rumor' : e.kind === 'rumor_denied' ? 'denied' : e.kind === 'circuit_halt' || e.kind === 'ipo' ? 'notice' : 'confirmed';
     return {
       ...base, label, section: c.sector,
       headline: fill(t.h, v), dek: fill(t.d, v), body: t.b.map((b) => fill(b, v)), tickers: [c.ticker],
-      major: Math.abs(e.impact) >= 0.05 || e.kind === 'scandal' || e.kind.startsWith('earnings') || e.kind === 'circuit_halt',
+      major: Math.abs(e.impact) >= 0.05 || e.kind === 'scandal' || e.kind.startsWith('earnings') || e.kind === 'circuit_halt' || e.kind === 'ipo',
     };
   }
 

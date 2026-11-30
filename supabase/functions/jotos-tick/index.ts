@@ -13,13 +13,28 @@ function penn(amount) {
 }
 var grouped = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 var groupedWhole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+function formatPenn(minor, opts = {}) {
+  const negative = minor < 0;
+  const abs = Math.abs(minor) / MINOR_PER_PENN;
+  let body;
+  if (opts.compact && abs >= 1e3) {
+    const units = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
+    const [div, suffix] = units.find(([d]) => abs >= d);
+    const v = abs / div;
+    body = `${v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}${suffix}`;
+  } else {
+    body = opts.whole ? groupedWhole.format(abs) : grouped.format(abs);
+  }
+  const prefix = negative ? "-" : opts.sign && minor > 0 ? "+" : "";
+  return `${prefix}P${body}`;
+}
 function formatPct(fraction, digits = 2, sign = true) {
   const s = (fraction * 100).toFixed(digits);
   return `${sign && fraction > 0 ? "+" : ""}${s}%`;
 }
 
 // src/engine/config.ts
-var ECONOMY_VERSION = "0.1.0-proposed";
+var ECONOMY_VERSION = "0.2.0";
 var DEFAULT_CONFIG = {
   version: ECONOMY_VERSION,
   startingCash: penn(1e6),
@@ -292,6 +307,235 @@ var COMPANIES = [
     liquidityDepth: penn(28e6),
     color: "#8a96a8",
     products: ["the SkyHook 900 crane", "autonomous bulldozers", "the Tower of Penn contract"]
+  },
+  // ---- Phase 3 listings (IPO'd into the live market; no fabricated pre-listing history)
+  {
+    id: "co_hive",
+    ticker: "HIVE",
+    name: "Hivemind Robotics",
+    sector: "technology",
+    tagline: "A butler in every mansion. Two in the big ones.",
+    profile: "Builds household robots for the Republic's elite: champagne pourers, yacht polishers and a lawn-mowing drone that has never once mown a lawn.",
+    ceo: "Otto Matic",
+    founded: 2014,
+    sharesOutstanding: 21e7,
+    refPrice: penn(66.4),
+    volPerDay: 0.036,
+    beta: 1.4,
+    driftPerDay: 4e-4,
+    dividendPerDay: 0,
+    liquidityDepth: penn(16e6),
+    color: "#6fd0ff",
+    products: ["the ButlerBot 9", "a yacht-polishing drone", "the RoboValet"]
+  },
+  {
+    id: "co_fzzn",
+    ticker: "FZZN",
+    name: "Fizzion Power",
+    sector: "energy",
+    tagline: "Fusion energy, any decade now.",
+    profile: "An experimental fusion utility whose reactor is either a world-changing breakthrough or a very expensive kettle. Analysts are split.",
+    ceo: "Dr. Nova Spark",
+    founded: 2011,
+    sharesOutstanding: 16e7,
+    refPrice: penn(23.8),
+    volPerDay: 0.042,
+    beta: 1.3,
+    driftPerDay: 3e-4,
+    dividendPerDay: 0,
+    liquidityDepth: penn(12e6),
+    color: "#ff7ad9",
+    products: ["the Tokamak Teapot", "a pilot reactor", "its first power contract"]
+  },
+  {
+    id: "co_chfr",
+    ticker: "CHFR",
+    name: "Chauffeurbot Mobility",
+    sector: "automotive",
+    tagline: "Self-driving limousines. Self-tipping coming soon.",
+    profile: "Runs a fleet of autonomous stretch limos across Jottonia City. Riders praise the minibar; pedestrians praise the airbags.",
+    ceo: "Miles Ferrari-Nope",
+    founded: 2016,
+    sharesOutstanding: 19e7,
+    refPrice: penn(41.2),
+    volPerDay: 0.032,
+    beta: 1.2,
+    driftPerDay: 3e-4,
+    dividendPerDay: 0,
+    liquidityDepth: penn(15e6),
+    color: "#2b2b2b",
+    products: ["the RoboLimo", "its airport shuttle", "the Chauffeurbot app"]
+  },
+  {
+    id: "co_yach",
+    ticker: "YACH",
+    name: "Marina Yachtworks",
+    sector: "automotive",
+    tagline: "If you have to ask, buy two.",
+    profile: "Builds superyachts in the Gilded Gulf shipyards. Order books swell when the market booms and sink when it doesn't.",
+    ceo: "Captain Bligh Goldsworth",
+    founded: 1958,
+    sharesOutstanding: 9e7,
+    refPrice: penn(188),
+    volPerDay: 0.026,
+    beta: 1.35,
+    driftPerDay: 3e-4,
+    dividendPerDay: 4e-4,
+    liquidityDepth: penn(18e6),
+    color: "#1d6fa5",
+    products: ['the 90-metre "Bull Run"', "its submarine tender", "a floating golf course"]
+  },
+  {
+    id: "co_jplx",
+    ticker: "JPLX",
+    name: "Jottoplex Arenas",
+    sector: "entertainment",
+    tagline: "Every seat a skybox.",
+    profile: "Owns the Republic's stadiums and the Golden Gladiators esports league. Ticket prices are a closely guarded state secret.",
+    ceo: "Roxy Megaphone",
+    founded: 1977,
+    sharesOutstanding: 14e7,
+    refPrice: penn(58.9),
+    volPerDay: 0.025,
+    beta: 1,
+    driftPerDay: 3e-4,
+    dividendPerDay: 6e-4,
+    liquidityDepth: penn(17e6),
+    color: "#f05a28",
+    products: ["the Golden Gladiators finals", "a new floating stadium", "skybox memberships"]
+  },
+  {
+    id: "co_sprk",
+    ticker: "SPRK",
+    name: "Sparkle Records",
+    sector: "entertainment",
+    tagline: "Hits. Mostly.",
+    profile: "Music label behind the chart-topping boy band The Dividends and the national anthem remix nobody requested.",
+    ceo: "Jazz Hands",
+    founded: 1969,
+    sharesOutstanding: 11e7,
+    refPrice: penn(27.5),
+    volPerDay: 0.035,
+    beta: 1.05,
+    driftPerDay: 3e-4,
+    dividendPerDay: 0,
+    liquidityDepth: penn(11e6),
+    color: "#ffd23f",
+    products: ["The Dividends' new album", "a stadium tour", "the anthem remix"]
+  },
+  {
+    id: "co_vrcp",
+    ticker: "VRCP",
+    name: "Velvet Rope Capital",
+    sector: "finance",
+    tagline: "Members only. Returns optional.",
+    profile: "Private-equity house that buys companies, renames them, and sells them back to the people it bought them from.",
+    ceo: "Sterling Ledger",
+    founded: 1994,
+    sharesOutstanding: 13e7,
+    refPrice: penn(134),
+    volPerDay: 0.022,
+    beta: 1.15,
+    driftPerDay: 3e-4,
+    dividendPerDay: 7e-4,
+    liquidityDepth: penn(24e6),
+    color: "#7a1f3d",
+    products: ["its flagship fund", "a hostile takeover", "the members-only lounge"]
+  },
+  {
+    id: "co_bubl",
+    ticker: "BUBL",
+    name: "Bubblesip Beverages",
+    sector: "consumer",
+    tagline: "The fizz that built a Republic.",
+    profile: "Makes Goldfizz soda, Penn Punch and a sparkling water so premium it comes with a certificate of authenticity.",
+    ceo: "Fanny Fizzwater",
+    founded: 1911,
+    sharesOutstanding: 42e7,
+    refPrice: penn(33.7),
+    volPerDay: 0.013,
+    beta: 0.65,
+    driftPerDay: 2e-4,
+    dividendPerDay: 11e-4,
+    liquidityDepth: penn(32e6),
+    color: "#2fbf71",
+    products: ["Goldfizz soda", "Penn Punch", "certified premium water"]
+  },
+  {
+    id: "co_grin",
+    ticker: "GRIN",
+    name: "Smilecraft Dental",
+    sector: "healthcare",
+    tagline: "Gold teeth for a golden age.",
+    profile: "Jottonia's largest dental chain and leading supplier of diamond grills. Recession-proof, until people stop smiling.",
+    ceo: "Dr. Pearl White",
+    founded: 1983,
+    sharesOutstanding: 17e7,
+    refPrice: penn(49.6),
+    volPerDay: 0.016,
+    beta: 0.7,
+    driftPerDay: 3e-4,
+    dividendPerDay: 8e-4,
+    liquidityDepth: penn(19e6),
+    color: "#e9e4d4",
+    products: ["diamond grills", "whitening clinics", "the 24-karat crown"]
+  },
+  {
+    id: "co_agls",
+    ticker: "AGLS",
+    name: "Ageless Biotech",
+    sector: "healthcare",
+    tagline: "Live forever. Or at least until the next earnings call.",
+    profile: "Develops longevity treatments for billionaires who refuse to leave their money to anyone. Trial news moves the stock hard.",
+    ceo: "Dr. Methuselah Grant",
+    founded: 2018,
+    sharesOutstanding: 95e6,
+    refPrice: penn(112),
+    volPerDay: 0.045,
+    beta: 0.95,
+    driftPerDay: 4e-4,
+    dividendPerDay: 0,
+    liquidityDepth: penn(13e6),
+    color: "#9be564",
+    products: ["the Forever Serum", "a longevity trial", "cryo-suites"]
+  },
+  {
+    id: "co_grsh",
+    ticker: "GRSH",
+    name: "Goldrush Mining Corp",
+    sector: "industrial",
+    tagline: "In Gold We Trust. In Goldrush, we dig.",
+    profile: "Mines the Republic's gold \u2014 and, according to rumour, the Moon. Tends to rally whenever gold makes headlines.",
+    ceo: "Nugget McGraw",
+    founded: 1899,
+    sharesOutstanding: 33e7,
+    refPrice: penn(71.3),
+    volPerDay: 0.027,
+    beta: 0.9,
+    driftPerDay: 3e-4,
+    dividendPerDay: 6e-4,
+    liquidityDepth: penn(26e6),
+    color: "#c9a227",
+    products: ["the Mother Lode mine", "gold bullion", "a lunar prospecting probe"]
+  },
+  {
+    id: "co_lift",
+    ticker: "LIFT",
+    name: "Skyhigh Elevators",
+    sector: "industrial",
+    tagline: "Going up. Usually.",
+    profile: "Installs the elevators in every Jottonian skyscraper, including the one that only stops at penthouse floors.",
+    ceo: "Otis Upward",
+    founded: 1931,
+    sharesOutstanding: 15e7,
+    refPrice: penn(84.1),
+    volPerDay: 0.017,
+    beta: 0.95,
+    driftPerDay: 3e-4,
+    dividendPerDay: 7e-4,
+    liquidityDepth: penn(21e6),
+    color: "#5c6f91",
+    products: ["the PenthouseExpress", "glass sky-lifts", "a maintenance contract"]
   }
 ];
 var COMPANY_BY_TICKER = Object.fromEntries(
@@ -359,26 +603,36 @@ var REGIMES = {
 var REGIME_LABEL = (r) => REGIMES[r].label;
 var REGIME_ORDER = ["calm", "bull", "bear", "volatile"];
 var FUNDAMENTAL_PULL_PER_DAY = 0.01;
+function newCompanyMarket(c, at) {
+  return {
+    ticker: c.ticker,
+    fundamental: Math.log(c.refPrice),
+    transient: 0,
+    price: c.refPrice,
+    dayOpen: c.refPrice,
+    dayHigh: c.refPrice,
+    dayLow: c.refPrice,
+    raw: [c.refPrice],
+    rawT: [at],
+    candles: [],
+    pendingImpact: 0,
+    haltedUntilTick: -1,
+    dayVolume: 0
+  };
+}
 function createMarket(startAt) {
   const companies = {};
-  for (const c of COMPANIES) {
-    companies[c.ticker] = {
-      ticker: c.ticker,
-      fundamental: Math.log(c.refPrice),
-      transient: 0,
-      price: c.refPrice,
-      dayOpen: c.refPrice,
-      dayHigh: c.refPrice,
-      dayLow: c.refPrice,
-      raw: [c.refPrice],
-      rawT: [startAt],
-      candles: [],
-      pendingImpact: 0,
-      haltedUntilTick: -1,
-      dayVolume: 0
-    };
-  }
+  for (const c of COMPANIES) companies[c.ticker] = newCompanyMarket(c, startAt);
   return { tick: 0, lastTickAt: startAt, regime: "calm", companies, pendingRumors: [] };
+}
+function ensureCompanies(market) {
+  const events = [];
+  for (const c of COMPANIES) {
+    if (market.companies[c.ticker]) continue;
+    market.companies[c.ticker] = newCompanyMarket(c, market.lastTickAt);
+    events.push({ id: `ipo_${c.ticker}`, tick: market.tick, at: market.lastTickAt, kind: "ipo", ticker: c.ticker, impact: 0, data: { price: c.refPrice } });
+  }
+  return events;
 }
 function spreadBpsFor(def) {
   return Math.round(8 + def.volPerDay * 400);
@@ -430,14 +684,14 @@ function nextEarningsTick(seed, config, ticker, fromTick) {
 }
 var COMPANY_EVENT_WEIGHTS = [
   ["product_launch", 22],
-  ["product_flop", 14],
+  ["product_flop", 17],
   ["scandal", 9],
-  ["contract_win", 20],
+  ["contract_win", 17],
   ["analyst_upgrade", 11],
   ["analyst_downgrade", 11],
   ["rumor", 13]
 ];
-var MACRO_KINDS = ["macro_rate_cut", "macro_rate_hike", "macro_gdp_beat", "macro_gdp_miss", "macro_gold_rush"];
+var MACRO_KINDS = ["macro_rate_cut", "macro_rate_hike", "macro_gdp_beat", "macro_gdp_miss", "macro_gold_rush", "macro_tax_hike"];
 function weighted(seed, items, ...keys) {
   const total = items.reduce((s, [, w]) => s + w, 0);
   let r = uniform(seed, ...keys) * total;
@@ -669,6 +923,9 @@ var COMPANY_TPL = {
   rumor_denied: [
     { h: "{name} denies {rumor} reports", d: 'Company calls earlier chatter "pure fiction".', b: ["{name} ({ticker}) has formally denied rumors of {rumor}.", "Shares moved as traders unwound earlier bets."] }
   ],
+  ipo: [
+    { h: "{name} ({ticker}) lists on the Jottonia Exchange", d: "Shares open at {price} as Penn Street welcomes a new listing.", b: ["{name} began trading today under the ticker {ticker}, opening at {price} a share.", 'CEO {ceo} rang the opening bell, promising investors "{tagline}"', "New listings have no trading history yet. Prices can move sharply in the first days."] }
+  ],
   circuit_halt: [
     { h: "Trading halted in {ticker} after sharp move", d: "Circuit breaker pauses trading briefly.", b: ["The Jottonia Exchange paused trading in {name} ({ticker}) after a rapid price move.", "Trading is expected to resume shortly. Orders cannot be placed during a halt."] }
   ]
@@ -688,6 +945,7 @@ var MACRO_TPL = {
   macro_rate_hike: { h: "Central Bank raises rates to cool exuberance", d: "Markets wobble as borrowing costs climb.", b: ['The Central Bank of Jottonia raised rates, warning that "the Republic is having slightly too much fun."', "Higher rates tend to pressure the broad market."] },
   macro_gdp_beat: { h: "Jottonian economy grows faster than expected", d: "GDP figures beat forecasts.", b: ["The Ministry of Statistics reported growth ahead of expectations, driven by luxury spending.", 'Economists called the figures "suspiciously excellent."'] },
   macro_gdp_miss: { h: "Growth slows as Jottonians tighten belts", d: "GDP undershoots forecasts.", b: ["Economic growth came in below forecasts as citizens reportedly bought only one yacht each.", "The broad market reacted to the softer data."] },
+  macro_tax_hike: { h: "Senate passes surprise Luxury Tax", d: "A new levy on yachts and moon deeds spooks the market.", b: ['The Jottonian Senate narrowly approved a tax on "excessive splendour", effective immediately.', "Investors fear spending on superyachts and gold-plated everything could cool."] },
   macro_gold_rush: { h: "Gold hits record; Republic celebrates", d: "In Gold We Trust \u2014 and today, gold trusted us back.", b: ["The price of gold reached a new high, buoying confidence across Jottonian markets.", "The National Mint declared an unofficial holiday."] }
 };
 function articleFor(e, seed, market, config) {
@@ -703,8 +961,8 @@ function articleFor(e, seed, market, config) {
     const rumorKey = e.relatesTo ? strKey(e.relatesTo) : k;
     const up = (e.data?.direction ?? "up") === "up";
     const rumor = fill(pick(seed, up ? RUMOR_UP : RUMOR_DOWN, rumorKey, 3), { product: pick(seed, c.products, rumorKey, 2) });
-    const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor };
-    const label = e.kind === "rumor" ? "rumor" : e.kind === "rumor_denied" ? "denied" : e.kind === "circuit_halt" ? "notice" : "confirmed";
+    const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor, tagline: c.tagline.replace(/\.$/, ""), price: formatPenn(Number(e.data?.price ?? c.refPrice)) };
+    const label = e.kind === "rumor" ? "rumor" : e.kind === "rumor_denied" ? "denied" : e.kind === "circuit_halt" || e.kind === "ipo" ? "notice" : "confirmed";
     return {
       ...base,
       label,
@@ -713,7 +971,7 @@ function articleFor(e, seed, market, config) {
       dek: fill(t.d, v),
       body: t.b.map((b) => fill(b, v)),
       tickers: [c.ticker],
-      major: Math.abs(e.impact) >= 0.05 || e.kind === "scandal" || e.kind.startsWith("earnings") || e.kind === "circuit_halt"
+      major: Math.abs(e.impact) >= 0.05 || e.kind === "scandal" || e.kind.startsWith("earnings") || e.kind === "circuit_halt" || e.kind === "ipo"
     };
   }
   if (e.sector && (e.kind === "sector_boom" || e.kind === "supply_disruption")) {
@@ -919,6 +1177,11 @@ function buildStep(load, nowMs = load.nowMs) {
   const market = load.market;
   const season = load.season;
   const fromTick = Number(load.tick);
+  const ipoNews = [];
+  for (const e of ensureCompanies(market)) {
+    const a = articleFor(e, seed, market, config);
+    if (a) ipoNews.push(a);
+  }
   for (const [ticker, flow] of Object.entries(load.pressure ?? {})) {
     if (flow && COMPANY_BY_TICKER[ticker]) applyOrderPressure(market, config, ticker, flow > 0 ? "buy" : "sell", Math.abs(Number(flow)));
   }
@@ -930,7 +1193,7 @@ function buildStep(load, nowMs = load.nowMs) {
   const n = Math.max(0, Math.min(due, MAX_TICKS_PER_RUN));
   const ticks = [];
   const touched = /* @__PURE__ */ new Map();
-  const news = [];
+  const news = [...ipoNews];
   const dividends = [];
   let sampleEquity = false;
   let rollover;

@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { ACHIEVEMENTS, formatCountdown, formatPenn, formatPct, rank, type LeaderRow } from '../engine';
-import { useGame } from '../os/game';
+import { prefs, useGame } from '../os/game';
 import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
 import { Avatar } from '../ui/Avatar';
@@ -18,7 +18,7 @@ type Metric = 'netWorth' | 'returnPct' | 'fame';
 export default function RichList({ sub }: AppProps) {
   const { state, now, actions } = useGame();
   const nav = useNav();
-  const tab: Tab = (['friends', 'records', 'archive'] as const).find((t) => t === sub[0]) ?? 'week';
+  const tab: Tab = sub[0] === 'join' ? 'friends' : (['friends', 'records', 'archive'] as const).find((t) => t === sub[0]) ?? 'week';
   useEffect(() => { actions.markTutorial('rich_list').catch(() => {}); }, []); // eslint-disable-line
   return (
     <div className="app-scroll" style={{ ...theme, background: 'var(--app-bg)' }}>
@@ -28,7 +28,7 @@ export default function RichList({ sub }: AppProps) {
           options={[{ value: 'week', label: 'This Week' }, { value: 'friends', label: 'Friends' }, { value: 'records', label: 'Records' }, { value: 'archive', label: 'Hall' }]} />
       </div>
       {tab === 'week' && <Weekly />}
-      {tab === 'friends' && <Friends />}
+      {tab === 'friends' && <Friends joinCode={sub[0] === 'join' ? sub[1] : undefined} />}
       {tab === 'records' && <Records />}
       {tab === 'archive' && <Archive />}
     </div>
@@ -73,19 +73,113 @@ function Weekly() {
   );
 }
 
-function Friends() {
-  const { mode, leaderboard } = useGame();
+const PENDING_INVITE = 'pendingInvite';
+
+function inviteLink(code: string) {
+  return `${window.location.origin}${window.location.pathname}#/app/richlist/join/${code}`;
+}
+
+function Friends({ joinCode }: { joinCode?: string }) {
+  const { mode, leaderboard, state, actions } = useGame();
+  const leagues = state.remote?.leagues ?? [];
+  const [sel, setSel] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [code, setCode] = useState(() => (joinCode ?? prefs.get<string>(PENDING_INVITE, '')).toUpperCase());
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const active = leagues.find((l) => l.id === sel) ?? leagues[0];
+  const ERR: Record<string, string> = {
+    not_found: 'No league has that code. Check it and try again.', full: 'That league is full (50 citizens).',
+    too_many: 'You can be in up to 10 leagues.', invalid_name: 'League names need 3–30 characters.', no_citizen: 'Finish your Citizen ID first.',
+  };
+  const run = async (fn: () => Promise<{ ok: boolean; error?: string; league?: { id: string; name: string } }>, okText: (n: string) => string) => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fn();
+      if (r.ok && r.league) { setSel(r.league.id); setMsg({ ok: true, text: okText(r.league.name) }); prefs.set(PENDING_INVITE, ''); }
+      else setMsg({ ok: false, text: ERR[r.error ?? ''] ?? 'Something went wrong.' });
+    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
+  };
+
+  if (mode !== 'online') {
+    return (
+      <div className="section">
+        <div className="card" style={{ marginBottom: 14 }}>
+          <strong>Friend leagues</strong> <span className="pill demo">ONLINE ONLY</span>
+          <p className="note">Create a private league, share the invite code and race your friends in the shared online market. Sign in from the title screen to play online. Here&rsquo;s a preview with the demo rivals.</p>
+        </div>
+        <Board rows={leaderboard().filter((r) => r.isPlayer || ['rv_max', 'rv_duchess', 'rv_yolanda'].includes(r.id))} metric="netWorth" />
+      </div>
+    );
+  }
+
   return (
     <div className="section">
-      <div className="card" style={{ marginBottom: 14 }}>
-        <strong>The Yacht Club</strong> <span className="pill demo">PREVIEW</span>
-        <p className="note">Private friend leagues with invite codes arrive in Phase 3 and share the global market. {mode === 'online' ? 'For now, here is everyone in this week’s online season.' : 'Here’s a preview using the demo rivals.'}</p>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input className="input" disabled value="Invite code: available online" aria-label="Invite code (not available in local demo)" />
-          <button className="btn small" disabled>Join</button>
-        </div>
+      {leagues.length > 0 && active && (
+        <>
+          {leagues.length > 1 && (
+            <div className="chips" role="tablist" aria-label="Your leagues" style={{ padding: 0, marginBottom: 10 }}>
+              {leagues.map((l) => <button key={l.id} role="tab" className="chip" aria-selected={l.id === active.id} onClick={() => setSel(l.id)}>{l.name}</button>)}
+            </div>
+          )}
+          <div className="card" style={{ marginBottom: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <strong style={{ fontSize: '1.1em' }}>{active.name}</strong>
+              <span className="note">{active.members.length} citizen{active.members.length === 1 ? '' : 's'}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
+              <span className="note">Invite code</span>
+              <strong className="num" style={{ letterSpacing: '0.2em', fontSize: '1.2em', color: 'var(--gold-400)' }} aria-label={`Invite code ${active.inviteCode.split('').join(' ')}`}>{active.inviteCode}</strong>
+              <button className="btn small" onClick={async () => {
+                const link = inviteLink(active.inviteCode);
+                const text = `Join my JotOS league "${active.name}" — code ${active.inviteCode}`;
+                try {
+                  if (navigator.share) await navigator.share({ title: 'JotOS league invite', text, url: link });
+                  else { await navigator.clipboard.writeText(`${text}\n${link}`); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }
+                } catch { /* share cancelled */ }
+              }}>{copied ? 'Copied!' : 'Share invite'}</button>
+            </div>
+          </div>
+          <ol className="list" style={{ padding: 0 }}>
+            {active.members.map((m, i) => (
+              <li key={m.id} className="row" style={{ cursor: 'default', background: m.isPlayer ? 'var(--app-card-2)' : undefined, borderRadius: m.isPlayer ? 14 : 0, padding: m.isPlayer ? '12px 10px' : undefined }} aria-current={m.isPlayer ? 'true' : undefined}>
+                <span style={{ width: 26, textAlign: 'center', fontWeight: 800, color: i < 3 ? 'var(--gold-400)' : 'var(--app-muted)' }}>{i === 0 ? <Icon name="crown" size={20} /> : i + 1}</span>
+                <Avatar avatar={m.avatar} size={36} />
+                <span className="grow">
+                  <span className="t1" style={{ display: 'block' }}>{m.name}{m.isPlayer && ' (you)'}</span>
+                  <span className="t2" style={{ display: 'block' }}>{m.playing ? `${formatPct(m.returnPct)} · ★ ${m.fame}` : 'Hasn’t played this week yet'}</span>
+                </span>
+                <span className="num" style={{ fontWeight: 700 }}>{formatPenn(m.netWorth, { compact: true })}</span>
+              </li>
+            ))}
+          </ol>
+          <button className="btn small secondary" style={{ marginTop: 8 }} disabled={busy} onClick={async () => {
+            if (!window.confirm(`Leave ${active.name}?`)) return;
+            await actions.leaveLeague(active.id); setSel(null);
+          }}>Leave league</button>
+          <p className="note">Leagues share the global market. Everyone starts each week with the same capital — joining mid-week never gives you anyone else&rsquo;s returns.</p>
+        </>
+      )}
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <strong>Join a league</strong>
+        <form style={{ display: 'flex', gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); run(() => actions.joinLeague(code), (n) => `Welcome to ${n}!`); }}>
+          <label htmlFor="league-code" className="sr-only">Invite code</label>
+          <input id="league-code" className="input num" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+            placeholder="ABC123" autoCapitalize="characters" autoComplete="off" style={{ letterSpacing: '0.2em' }} />
+          <button className="btn small" type="submit" disabled={busy || code.length !== 6}>Join</button>
+        </form>
       </div>
-      <Board rows={mode === 'online' ? leaderboard() : leaderboard().filter((r) => r.isPlayer || ['rv_max', 'rv_duchess', 'rv_yolanda'].includes(r.id))} metric="netWorth" />
+      <div className="card" style={{ marginTop: 12 }}>
+        <strong>Start a league</strong>
+        <form style={{ display: 'flex', gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); run(() => actions.createLeague(name), (n) => `${n} is ready — share the invite code.`); setName(''); }}>
+          <label htmlFor="league-name" className="sr-only">League name</label>
+          <input id="league-name" className="input" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="The Yacht Club" />
+          <button className="btn small" type="submit" disabled={busy || name.trim().length < 3}>Create</button>
+        </form>
+      </div>
+      {msg && <p role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)' }}>{msg.text}</p>}
     </div>
   );
 }

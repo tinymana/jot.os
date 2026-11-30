@@ -11,7 +11,8 @@ describe('Jotazon store and fame', () => {
       expect(it.resaleBps).toBeGreaterThanOrEqual(0);
       expect(Number.isSafeInteger(it.price)).toBe(true);
     }
-    expect(CATALOG.length).toBe(20);
+    expect(CATALOG.length).toBe(40);
+    expect(new Set(CATALOG.map((i) => i.id)).size).toBe(CATALOG.length);
   });
 
   it('buying a gold chain spends cash, grants fame and lowers net worth by the non-resale portion', () => {

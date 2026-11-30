@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG, type EconomyConfig } from './config';
 import { placeMarketOrder, type OrderRequest, type OrderResult } from './execution';
 import { nextId } from './ids';
 import { balanceOf, cashAccount, createLedger, postTx, SYS } from './ledger';
-import { createMarket, stepMarket } from './market';
+import { createMarket, ensureCompanies, stepMarket } from './market';
 import { formatPenn, type Minor } from './money';
 import { articleFor } from './news';
 import { createRivals, rebalanceRivals } from './rivals';
@@ -19,7 +19,7 @@ export const NEWS_CAP = 250;
 export const NOTIFICATION_CAP = 100;
 export const DEFAULT_SETTINGS: PlayerSettings = {
   wallpaper: 'gold-coast', textScale: 1, reducedMotion: 'system',
-  notifyFills: true, notifyNews: true, notifyDividends: true, banners: true, quietHours: false,
+  notifyFills: true, notifyNews: true, notifyDividends: true, banners: true, quietHours: false, notifySeason: true,
 };
 
 export interface CreateOptions { config?: Partial<EconomyConfig>; warmupTicks?: number }
@@ -54,6 +54,11 @@ export interface AdvanceReport { ticks: number; skippedTicks: number; rollovers:
 export function advance(state: GameState, now: number): AdvanceReport {
   const cfg = state.config;
   const report: AdvanceReport = { ticks: 0, skippedTicks: 0, rollovers: 0, newArticles: 0 };
+  // New listings since this world was created (e.g. a save from before an update) IPO now.
+  for (const e of ensureCompanies(state.market)) {
+    const art = articleFor(e, state.seed, state.market, state.config);
+    if (art) state.news.unshift(art);
+  }
   let due = Math.floor((now - state.market.lastTickAt) / cfg.tickMs);
   if (due > cfg.maxCatchUpTicks) {
     // Beyond the catch-up cap the market "sleeps": we jump forward rather than compute unbounded ticks.
@@ -112,8 +117,58 @@ function runTick(state: GameState, at: number, opts: { quiet?: boolean } = {}) {
       if (p.settings.notifyDividends) notify(state, { at, kind: 'dividend', title: 'Dividends received', body: `${formatPenn(total)} from ${parts.join(', ')}`, link: '/app/bank' });
     }
     if (out.tick % state.config.candleTicks === 0) sampleEquity(state, at);
+    checkPriceAlerts(state, at);
+    seasonReminder(state, at);
   }
   if (out.dayRolled) rebalanceRivals(state.rivals, state.market, state.config);
+}
+
+export const MAX_PRICE_ALERTS = 10;
+export const SEASON_REMINDER_MS = 24 * 3600_000;
+
+/** One-shot watchlist alerts: notify and remove when the mid price crosses the threshold. */
+export function checkPriceAlerts(state: GameState, at: number) {
+  const p = state.player;
+  if (!p?.priceAlerts?.length) return;
+  const keep: typeof p.priceAlerts = [];
+  for (const a of p.priceAlerts) {
+    const px = state.market.companies[a.ticker]?.price;
+    const hit = px !== undefined && (a.op === 'above' ? px >= a.price : px <= a.price);
+    if (!hit) { keep.push(a); continue; }
+    notify(state, {
+      at, kind: 'alert', title: `Price alert: ${a.ticker} ${a.op === 'above' ? '≥' : '≤'} ${formatPenn(a.price)}`,
+      body: `${a.ticker} is now ${formatPenn(px)}.`, link: `/app/robinu/stock/${a.ticker}`,
+    });
+  }
+  p.priceAlerts = keep;
+}
+
+export function addPriceAlert(state: GameState, ticker: string, op: 'above' | 'below', price: Minor, now: number): { ok: boolean; error?: string } {
+  const p = state.player;
+  if (!p) return { ok: false, error: 'no_citizen' };
+  if (!state.market.companies[ticker]) return { ok: false, error: 'unknown_ticker' };
+  if (!Number.isSafeInteger(price) || price <= 0) return { ok: false, error: 'invalid_price' };
+  p.priceAlerts ??= [];
+  if (p.priceAlerts.length >= MAX_PRICE_ALERTS) return { ok: false, error: 'too_many' };
+  p.priceAlerts.push({ id: nextId(state, 'al'), ticker, op, price, createdAt: now });
+  return { ok: true };
+}
+
+export function removePriceAlert(state: GameState, id: string) {
+  const p = state.player;
+  if (p?.priceAlerts) p.priceAlerts = p.priceAlerts.filter((a) => a.id !== id);
+}
+
+/** A single, factual heads-up 24 hours before the weekly cutoff (no streaks, no guilt). */
+function seasonReminder(state: GameState, at: number) {
+  const p = state.player;
+  if (!p || p.settings.notifySeason === false) return;
+  const left = state.season.endMs - at;
+  if (left > SEASON_REMINDER_MS || left <= 0) return;
+  p.remindedSeasons ??= [];
+  if (p.remindedSeasons.includes(state.season.id)) return;
+  p.remindedSeasons = [...p.remindedSeasons.slice(-9), state.season.id];
+  notify(state, { at, kind: 'season', title: 'Season ends in 24 hours', body: 'Sunday at midnight (Los Angeles time) the week is archived and everyone starts fresh.', link: '/app/richlist' });
 }
 
 function sampleEquity(state: GameState, at: number) {
