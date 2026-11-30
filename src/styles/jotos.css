@@ -288,8 +288,8 @@ button { font: inherit; color: inherit; }
   linear-gradient(180deg, #2b2a5e 0%, #5d3a6c 25%, #b96a5b 42%, #e59a5e 49%, #263965 50%, #142246 70%, #0a1128 100%); }
 .title-bg svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 60%; }
 .title .eyebrow { font-family: var(--font-display); letter-spacing: 0.42em; font-size: 12px; color: var(--gold-300); margin-top: 6px; }
-.title .republic { font-family: var(--font-display); font-size: 30px; letter-spacing: 0.32em; margin: 4px 0 0; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding-left: 0.32em; }
-.title .logo { font-family: var(--font-serif); font-size: 84px; font-weight: 700; line-height: 1; margin: 12px 0 4px; letter-spacing: -0.02em; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 10px rgba(0,0,0,0.45)); }
+.title .republic { font-family: var(--font-display); font-size: 30px; letter-spacing: 0.32em; margin: 4px 0 0; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 0.06em 0.18em 0.38em; line-height: 1.25; }
+.title .logo { font-family: var(--font-serif); font-size: 84px; font-weight: 700; line-height: 1.1; margin: 6px 0 0; padding: 0.04em 0.1em 0.1em 0.14em; letter-spacing: -0.02em; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 10px rgba(0,0,0,0.45)); }
 .title .tag { font-family: var(--font-display); letter-spacing: 0.3em; font-size: 12px; color: var(--ink); }
 .title .rule { width: 70%; height: 1px; margin: 14px auto; background: linear-gradient(90deg, transparent, var(--gold-400), transparent); }
 .title .motto { font-family: var(--font-serif); font-style: italic; font-size: 24px; color: var(--gold-300); text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
@@ -361,8 +361,8 @@ button { font: inherit; color: inherit; }
   border: 3px solid #e7c06a; box-shadow: 0 0 24px rgba(236,201,118,0.45), inset 0 0 18px rgba(236,201,118,0.15); position: relative; }
 .lock-icon-j::after { content: 'J'; position: absolute; inset: 0; display: grid; place-items: center; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lock-word { margin-top: 18px; font: italic 800 64px/1 var(--font-ui); letter-spacing: -0.03em; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.5)); }
-.lock-word .w { background: linear-gradient(180deg, #fff, #c9ced9); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.lock-word .g { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lock-word .w { background: linear-gradient(180deg, #fff, #c9ced9); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0.05em 0.04em 0.12em 0.16em; margin-left: -0.12em; }
+.lock-word .g { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0.05em 0.12em 0.12em 0.02em; margin-right: -0.1em; }
 .lock-sub { margin-top: 10px; font-family: var(--font-display); letter-spacing: 0.5em; color: var(--gold-400); font-size: 14px; padding-left: 0.5em; }
 .lock-skyline { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 58%; }
 .lock-ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }

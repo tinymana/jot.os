@@ -11,7 +11,8 @@ import { articleFor } from './news';
 import { createRivals, rebalanceRivals } from './rivals';
 import { roundLabel, seasonFor } from './season';
 import { buyItem, sellItem, type StoreResult } from './store';
-import type { AllTimeRow, AppNotification, ArchivedSeason, Avatar, Award, AwardId, GameState, InventoryItem, LeaderRow, NewsArticle, Player, PlayerSettings } from './types';
+import type { AllTimeRow, AppNotification, ArchivedSeason, Avatar, Award, AwardId, Division, GameState, InventoryItem, LeaderRow, NewsArticle, Player, PlayerSettings, PublicProfile } from './types';
+import { divisionName, divisionOutcome, divisionZones, rankAlert } from './divisions';
 export type { LeaderRow } from './types';
 import { playerNetWorth, rivalNetWorth } from './valuation';
 
@@ -19,7 +20,7 @@ export const NEWS_CAP = 250;
 export const NOTIFICATION_CAP = 100;
 export const DEFAULT_SETTINGS: PlayerSettings = {
   wallpaper: 'gold-coast', textScale: 1, reducedMotion: 'system',
-  notifyFills: true, notifyNews: true, notifyDividends: true, banners: true, quietHours: false, notifySeason: true, notifyBrief: true,
+  notifyFills: true, notifyNews: true, notifyDividends: true, banners: true, quietHours: false, notifySeason: true, notifyBrief: true, notifyRank: true,
 };
 
 export interface CreateOptions { config?: Partial<EconomyConfig>; warmupTicks?: number }
@@ -123,6 +124,7 @@ function runTick(state: GameState, at: number, opts: { quiet?: boolean } = {}) {
     checkPriceAlerts(state, at);
     seasonReminder(state, at);
     roundAnnouncements(state, at);
+    if (!opts.quiet && out.tick % state.config.candleTicks === 0) rankAlerts(state, at);
   }
   if (out.dayRolled) rebalanceRivals(state.rivals, state.market, state.config);
 }
@@ -339,6 +341,68 @@ export function rank(rows: LeaderRow[], by: 'netWorth' | 'returnPct' | 'fame'): 
   return [...rows].sort((a, b) => b[by] - a[by] || a.name.localeCompare(b.name));
 }
 
+// ------------------------------------------------------------------ divisions & rank alerts
+
+/** Offline demo: the player's division is the player plus the demo rivals. */
+export function localDivision(state: GameState): Division {
+  const rows = rank(leaderboard(state), 'netWorth').map((r, i) => ({ ...r, rank: i + 1 }));
+  const tier = state.player?.divisionTier ?? 0;
+  const z = divisionZones(rows.length);
+  return { tier, name: divisionName(tier), size: rows.length, ...z, myRank: rows.find((r) => r.isPlayer)?.rank ?? 0, rows };
+}
+
+const RANK_ALERT_GAP_MS = 30 * 60_000;
+
+/** Notify on meaningful rank changes (climbs, #1, zones), at most every 30 minutes. */
+export function rankAlerts(state: GameState, at: number) {
+  const p = state.player;
+  if (!p) return;
+  const d = localDivision(state);
+  const prev = p.lastRank;
+  p.lastRank = d.myRank;
+  if (prev == null || p.settings.notifyRank === false) return;
+  if (p.lastRankAlertAt && at - p.lastRankAlertAt < RANK_ALERT_GAP_MS) return;
+  const passed = d.rows[d.myRank]?.name; // the citizen now just below you
+  const ahead = d.rows[d.myRank - 2]?.name; // the citizen now just above you
+  const msg = rankAlert(prev, d.myRank, d.size, passed, ahead);
+  if (!msg) return;
+  p.lastRankAlertAt = at;
+  notify(state, { at, kind: 'season', title: msg.title, body: msg.body, link: '/app/richlist' });
+}
+
+/** Public Citizen ID for the offline demo (the player or a demo rival). */
+export function localProfile(state: GameState, id: string): PublicProfile | null {
+  const d = localDivision(state);
+  const row = d.rows.find((r) => r.id === id);
+  if (!row) return null;
+  const p = state.player;
+  if (p && id === p.id) {
+    const nw = playerNetWorth(state);
+    const holdings = Object.values(p.positions).map((pos) => ({ ticker: pos.ticker, v: pos.qty * state.market.companies[pos.ticker].price })).sort((a, b) => b.v - a.v).slice(0, 3);
+    const trophies: Record<string, number> = {};
+    for (const a of state.archive) for (const t of a.trophies) trophies[t] = (trophies[t] ?? 0) + 1;
+    const at = allTimeLocal(state)[0];
+    return {
+      id, name: p.displayName, avatar: p.avatar, citizenNo: p.citizenNo, title: p.activeTitle, titles: p.titles, isPlayer: true, isDemo: false,
+      divisionTier: p.divisionTier ?? 0, achievements: Object.keys(p.achievements).length,
+      round: { netWorth: nw.total, returnPct: row.returnPct, fame: p.fame, rank: row.rank, field: d.size, trades: p.tradesCount },
+      equipped: p.inventory.filter((i) => i.equipped).map((i) => ({ itemId: i.itemId, name: CATALOG_BY_ID[i.itemId]?.name ?? i.itemId, slot: CATALOG_BY_ID[i.itemId]?.slot ?? '' })),
+      topHoldings: holdings.map((h) => ({ ticker: h.ticker, weight: nw.total ? h.v / nw.total : 0 })),
+      bestTrade: bestTradeOf(p), trophies, allTime: at ? { total: at.total, rounds: at.rounds, best: at.best } : null,
+    };
+  }
+  const r = state.rivals.find((x) => x.id === id);
+  if (!r) return null;
+  const holdings = r.holdings.map((h) => ({ ticker: h.ticker, v: h.qty * state.market.companies[h.ticker].price })).sort((a, b) => b.v - a.v).slice(0, 3);
+  return {
+    id, name: r.name, avatar: r.avatar, title: 'Demo rival', titles: [], isPlayer: false, isDemo: true, blurb: r.blurb,
+    divisionTier: state.player?.divisionTier ?? 0, achievements: 0,
+    round: { netWorth: row.netWorth, returnPct: row.returnPct, fame: r.fame, rank: row.rank, field: d.size, trades: 0 },
+    equipped: r.items.map((itemId) => ({ itemId, name: CATALOG_BY_ID[itemId]?.name ?? itemId, slot: CATALOG_BY_ID[itemId]?.slot ?? '' })), topHoldings: holdings.map((h) => ({ ticker: h.ticker, weight: row.netWorth ? h.v / row.netWorth : 0 })),
+    bestTrade: null, trophies: {}, allTime: null,
+  };
+}
+
 // ------------------------------------------------------------------ seasons
 
 /**
@@ -433,6 +497,10 @@ export function rolloverSeason(state: GameState, cutoff: number) {
       if (rankNw > 1 && rankNw <= 3) trophies.push('Podium Finish');
       if (rankFame === 1 && me.fame > 0) trophies.push('Most Famous');
       if (me.returnPct >= 0.1) trophies.push('Double-Digit Return');
+      const tier = p.divisionTier ?? 0;
+      const div = divisionOutcome(tier, rankNw, rows.length, true);
+      if (div.outcome === 'promoted') trophies.push(`Promoted to ${divisionName(div.tier)}`);
+      p.divisionTier = div.tier;
       const archived: ArchivedSeason = {
         seasonId: old.id, startMs: old.startMs, endMs: old.endMs,
         finalNetWorth: me.netWorth, returnPct: me.returnPct, fame: me.fame,
@@ -443,6 +511,7 @@ export function rolloverSeason(state: GameState, cutoff: number) {
         trades: p.tradesCount,
         bestTrade: bestTradeOf(p),
         biggestPurchase: biggestPurchaseOf(p),
+        division: { tier, rank: rankNw, size: rows.length, outcome: div.outcome },
       };
       state.archive.unshift(archived);
       unlock(state, 'season_done', cutoff);
@@ -450,10 +519,12 @@ export function rolloverSeason(state: GameState, cutoff: number) {
       notify(state, {
         at: cutoff, kind: 'season',
         title: `The ${roundLabel(old, state.config.seasonTimeZone)} round has closed`,
-        body: `You finished #${rankNw} of ${rows.length} with ${formatPenn(me.netWorth, { compact: true })}. A new round begins — everyone starts equal.`,
+        body: `You finished #${rankNw} of ${rows.length} with ${formatPenn(me.netWorth, { compact: true })}${div.outcome === 'promoted' ? ` — promoted to ${divisionName(div.tier)}!` : div.outcome === 'relegated' ? ` — down to ${divisionName(div.tier)}.` : '.'} A new round begins — everyone starts equal.`,
         link: '/app/richlist/archive',
       });
     }
+    else if ((p.divisionTier ?? 0) > 0) p.divisionTier = divisionOutcome(p.divisionTier ?? 0, 1, 1, false).tier; // sat the round out
+    p.lastRank = undefined;
     // explicit money destruction of leftover cash
     const cash = balanceOf(state.ledger, cashAccount(p.id));
     if (cash > 0) {

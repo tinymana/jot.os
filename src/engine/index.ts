@@ -12,4 +12,5 @@ export * from './valuation';
 export * from './season';
 export * from './rivals';
 export * from './achievements';
+export * from './divisions';
 export * from './game';

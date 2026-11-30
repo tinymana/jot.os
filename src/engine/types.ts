@@ -161,6 +161,8 @@ export interface PlayerSettings {
   quietHours: boolean;
   notifySeason?: boolean;
   notifyBrief?: boolean;
+  /** Rank-change alerts (climbs, #1, promotion/relegation zone). */
+  notifyRank?: boolean;
 }
 
 export interface Player {
@@ -193,6 +195,11 @@ export interface Player {
   priceAlerts?: PriceAlert[];
   /** Seasons for which the 24-hour reminder was already sent. */
   remindedSeasons?: string[];
+  /** Division tier (0 = Bronze … 4 = Jottonia Elite); persists across rounds. */
+  divisionTier?: number;
+  /** Last known rank in the division, for rank-change alerts. */
+  lastRank?: number;
+  lastRankAlertAt?: number;
 }
 
 export interface SeasonInfo { id: string; startMs: number; endMs: number }
@@ -214,6 +221,8 @@ export interface ArchivedSeason {
   /** Recap extras (optional for seasons archived before they existed). */
   bestTrade?: { ticker: string; pnl: Minor } | null;
   biggestPurchase?: { itemId: string; name: string; price: Minor } | null;
+  /** Division result for the round. */
+  division?: { tier: number; rank: number; size: number; outcome: 'promoted' | 'relegated' | 'stayed' };
 }
 
 export type AwardId = 'tycoon' | 'famous' | 'trade' | 'spender' | 'active';
@@ -252,6 +261,21 @@ export interface LeaderRow {
 export interface LeagueMember extends LeaderRow { playing: boolean }
 /** Top 100 All-Time BallerJottonians: Ꞩ gained or lost summed over every round (+ the live round). */
 export interface AllTimeRow { rank: number; id: string; name: string; avatar: Avatar; title?: string | null; isPlayer: boolean; total: Minor; rounds: number; best: Minor; live: Minor }
+export interface DivisionRow extends LeaderRow { rank: number }
+export interface Division { tier: number; name: string; size: number; promote: number; relegate: number; myRank: number; rows: DivisionRow[] }
+
+/** What other citizens can see on someone's Citizen ID (no email, no private settings). */
+export interface PublicProfile {
+  id: string; name: string; avatar: Avatar; citizenNo?: string; title?: string | null; titles: string[]; isPlayer: boolean; isDemo: boolean; blurb?: string;
+  divisionTier: number; achievements: number;
+  round: { netWorth: Minor; returnPct: number; fame: number; rank: number | null; field: number; trades: number };
+  equipped: { itemId: string; name: string; slot: string }[];
+  topHoldings: { ticker: string; weight: number }[];
+  bestTrade: { ticker: string; pnl: Minor } | null;
+  trophies: Record<string, number>;
+  allTime: { total: Minor; rounds: number; best: Minor } | null;
+}
+
 export interface League { id: string; name: string; inviteCode: string; isOwner: boolean; members: LeagueMember[] }
 
 /** Online mode only: values the server publishes so the client never needs the secret seed. */
@@ -261,6 +285,7 @@ export interface RemoteData {
   audit: { ok: boolean; journal?: number; cached?: number };
   serverOffsetMs: number;
   leagues?: League[];
+  division?: Division;
   awards?: SeasonAwards[];
   allTime?: { rows: AllTimeRow[]; me: AllTimeRow | null };
 }
