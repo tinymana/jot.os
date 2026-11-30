@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.2] — 2026-11-30
+### Added
+- **Lock screen** is the new start screen: swipe up to unlock (tap, Enter, Space or ↑ also work). Uses supplied art from `src/assets/lockscreen.(webp|png|jpg)` when present; otherwise an original CSS/SVG rendition of the scene.
+- **Your own photo as wallpaper** (Citizen ID → Wallpaper → +). Resized in the browser and stored on the device only; never uploaded.
+- Start-screen choice now: Lock (default), Neon, Orbit, Emerald, Off.
+
 ## [0.2.1] — 2026-11-30
 ### Fixed
 - Splash screen was blank on GitHub Pages: art was referenced by a relative path that resolved under `/play/`. Splash images are now bundled by Vite. The browser E2E test now fails on any broken image.

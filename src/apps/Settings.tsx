@@ -1,8 +1,9 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type ChangeEvent, type CSSProperties } from 'react';
 import { CATALOG_BY_ID, DEMO_TICK_SPEEDS, ECONOMY_VERSION, formatPenn, sanitizeName, type PlayerSettings } from '../engine';
 import { prefs, useGame } from '../os/game';
 import type { AppProps } from '../os/registry';
 import { DEFAULT_SPLASH, type SplashStyle } from '../os/Splash';
+import { clearCustomWallpaper, setCustomWallpaperFromFile, useCustomWallpaper } from '../os/wallpaper';
 import { Avatar, AVATAR_COLORS, AVATAR_GLYPHS } from '../ui/Avatar';
 import { AppHeader, Segmented, Sheet } from '../ui/common';
 
@@ -30,6 +31,19 @@ export default function Settings(_: AppProps) {
   const [splash, setSplash] = useState<SplashStyle>(() => prefs.get<SplashStyle>('splash', DEFAULT_SPLASH));
   const set = <K extends keyof PlayerSettings>(k: K, v: PlayerSettings[K]) => { actions.updateSettings({ [k]: v } as Partial<PlayerSettings>).catch(() => {}); };
   const equipped = p.inventory.filter((i) => i.equipped).map((i) => CATALOG_BY_ID[i.itemId]?.name);
+  const customWall = useCustomWallpaper();
+  const [wallMsg, setWallMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [wallBusy, setWallBusy] = useState(false);
+  const pickWallpaper = async (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setWallBusy(true);
+    const r = await setCustomWallpaperFromFile(f);
+    setWallBusy(false);
+    setWallMsg(r.ok ? { ok: true, text: 'Your photo is now your wallpaper.' } : { ok: false, text: r.error ?? 'Could not use that photo.' });
+    if (r.ok) set('wallpaper', 'custom');
+  };
 
   return (
     <div className="app-scroll" style={{ ...theme, background: 'var(--app-bg)' }}>
@@ -64,21 +78,37 @@ export default function Settings(_: AppProps) {
         <h2 className="section-title">Appearance &amp; accessibility</h2>
         <div className="card">
           <div style={{ fontWeight: 600, marginBottom: 8 }}>Wallpaper</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: 8 }}>
             {WALLPAPERS.map((w) => (
               <button key={w.id} className={`wall-${w.id}`} aria-label={w.name} aria-pressed={s.wallpaper === w.id} onClick={() => set('wallpaper', w.id)}
                 style={{ aspectRatio: '0.5', borderRadius: 10, border: s.wallpaper === w.id ? '2px solid var(--gold-400)' : '1px solid var(--line)', cursor: 'pointer' }} />
             ))}
+            <label aria-label={customWall ? 'Use your photo as wallpaper' : 'Choose a photo for your wallpaper'}
+              style={{ aspectRatio: '0.5', borderRadius: 10, border: s.wallpaper === 'custom' ? '2px solid var(--gold-400)' : '1px dashed var(--gold-600)', cursor: 'pointer',
+                display: 'grid', placeItems: 'center', background: customWall ? `center / cover url(${customWall})` : 'rgba(255,255,255,0.05)', color: 'var(--gold-400)', fontSize: 22 }}
+              onClick={(e) => { if (customWall) { e.preventDefault(); set('wallpaper', 'custom'); } }}>
+              {!customWall && (wallBusy ? '…' : '+')}
+              <input type="file" accept="image/*" className="sr-only" data-wallpaper-input onChange={pickWallpaper} />
+            </label>
           </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
+            <label className="btn small secondary" style={{ cursor: 'pointer' }}>
+              {customWall ? 'Change photo…' : 'Use your own photo…'}
+              <input type="file" accept="image/*" className="sr-only" onChange={pickWallpaper} />
+            </label>
+            {customWall && <button className="btn small secondary" onClick={() => { clearCustomWallpaper(); if (s.wallpaper === 'custom') set('wallpaper', 'gold-coast'); setWallMsg(null); }}>Remove photo</button>}
+          </div>
+          {wallMsg && <p role="status" className="note" style={{ color: wallMsg.ok ? 'var(--up)' : 'var(--down)' }}>{wallMsg.text}</p>}
+          <p className="note">Your photo stays on this device — it is never uploaded or shown to other citizens.</p>
           <div style={{ fontWeight: 600, margin: '16px 0 8px' }} id="ts">Text size</div>
           <Segmented label="Text size" value={String(s.textScale)} onChange={(v) => set('textScale', Number(v))}
             options={[{ value: '0.9', label: 'A−' }, { value: '1', label: 'A' }, { value: '1.15', label: 'A+' }, { value: '1.3', label: 'A++' }]} />
           <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>Reduce motion</div>
           <Segmented label="Reduce motion" value={s.reducedMotion} onChange={(v) => set('reducedMotion', v)}
             options={[{ value: 'system', label: 'System' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
-          <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>Boot splash</div>
+          <div style={{ fontWeight: 600, margin: '16px 0 8px' }}>Start screen</div>
           <Segmented label="Boot splash" value={splash} onChange={(v) => { setSplash(v); prefs.set('splash', v); }}
-            options={[{ value: 'neon', label: 'Neon' }, { value: 'orbit', label: 'Orbit' }, { value: 'emerald', label: 'Emerald' }, { value: 'off', label: 'Off' }]} />
+            options={[{ value: 'lock', label: 'Lock' }, { value: 'neon', label: 'Neon' }, { value: 'orbit', label: 'Orbit' }, { value: 'emerald', label: 'Emerald' }, { value: 'off', label: 'Off' }]} />
         </div>
       </div>
 

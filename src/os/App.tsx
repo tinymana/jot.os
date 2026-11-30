@@ -5,6 +5,7 @@ import { GameProvider, prefs, useGame, type Mode } from './game';
 import { NavProvider } from './nav';
 import { Onboarding } from './Onboarding';
 import { Shell } from './Shell';
+import { LockScreen } from './LockScreen';
 import { DEFAULT_SPLASH, Splash, type SplashStyle } from './Splash';
 import { Title } from './Title';
 import { PennEmblem } from '../ui/Icons';
@@ -49,7 +50,10 @@ function Phone() {
 
   let content;
   if (stage === 'splash') {
-    content = <Splash style={splashStyle as Exclude<SplashStyle, 'off'>} onDone={() => setStage(state.player ? 'os' : 'title')} />;
+    const done = () => setStage(state.player ? 'os' : 'title');
+    content = splashStyle === 'lock'
+      ? <LockScreen onUnlock={done} />
+      : <Splash style={splashStyle as Exclude<SplashStyle, 'off' | 'lock'>} onDone={done} />;
   } else if (mode === 'online' && online && online.status === 'loading') {
     content = <Connecting text="Connecting to the Republic…" />;
   } else if (mode === 'online' && online && online.status === 'signedIn' && !online.ready) {

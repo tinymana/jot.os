@@ -5,6 +5,7 @@ import { timeAgo } from '../ui/common';
 import { useGame } from './game';
 import { useNav } from './nav';
 import { APP_BY_ID, APPS, type AppDef } from './registry';
+import { useCustomWallpaper } from './wallpaper';
 
 const KEEP_ALIVE = 4;
 
@@ -246,10 +247,13 @@ export function Shell() {
   const unread = state.notifications.filter((n) => !n.read).length;
   const mounted = useMemo(() => recents.slice(-KEEP_ALIVE), [recents]);
   const active = activeId ? APP_BY_ID[activeId] : null;
-  const wallpaper = state.player?.settings.wallpaper ?? 'gold-coast';
+  const custom = useCustomWallpaper();
+  const chosen = state.player?.settings.wallpaper ?? 'gold-coast';
+  // 'custom' is a device-local photo; on a device without it, fall back to the default wallpaper.
+  const wallpaper = chosen === 'custom' && !custom ? 'gold-coast' : chosen;
 
   return (
-    <div className={`screen-inner wall-${wallpaper}`} style={{ position: 'absolute', inset: 0 }}>
+    <div className={`screen-inner wall-${wallpaper}`} style={{ position: 'absolute', inset: 0, ...(wallpaper === 'custom' && custom ? { backgroundImage: `url(${custom})` } : {}) }}>
       <StatusBar ink={active?.statusInk} bg={active?.statusBg} onToggle={() => setNc((v) => !v)} unread={unread} />
       <div {...({ inert: activeId || nc || switcher ? '' : undefined } as object)} aria-hidden={activeId || nc || switcher ? true : undefined}>
         <Home open={open} />

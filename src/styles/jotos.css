@@ -349,3 +349,27 @@ button { font: inherit; color: inherit; }
 .connecting { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; background: linear-gradient(180deg, #101a38, #060a16); }
 .online-flag { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--up); background: rgba(51,201,143,0.12); padding: 4px 10px; border-radius: 999px; }
 [data-autofocus]:focus { outline: none; }
+
+/* ------------------------------------------------------------ lock screen */
+.lock { position: absolute; inset: 0; z-index: 100; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(180deg, #0e1a4a 0%, #1d2a6b 38%, #5a3a76 52%, #c9744f 60%, #182a66 64%, #0a1030 100%); color: #fff; outline: none; }
+.lock:active { cursor: grabbing; }
+.lock-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; }
+.lock-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 16%; }
+.lock-icon-j { width: 92px; height: 92px; border-radius: 24px; display: grid; place-items: center; font: italic 800 62px/1 var(--font-ui);
+  background: linear-gradient(160deg, #1b2240, #070b1a); color: transparent; -webkit-background-clip: padding-box;
+  border: 3px solid #e7c06a; box-shadow: 0 0 24px rgba(236,201,118,0.45), inset 0 0 18px rgba(236,201,118,0.15); position: relative; }
+.lock-icon-j::after { content: 'J'; position: absolute; inset: 0; display: grid; place-items: center; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lock-word { margin-top: 18px; font: italic 800 64px/1 var(--font-ui); letter-spacing: -0.03em; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.5)); }
+.lock-word .w { background: linear-gradient(180deg, #fff, #c9ced9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lock-word .g { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lock-sub { margin-top: 10px; font-family: var(--font-display); letter-spacing: 0.5em; color: var(--gold-400); font-size: 14px; padding-left: 0.5em; }
+.lock-skyline { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 58%; }
+.lock-ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+.lock-time { position: absolute; top: calc(18px + env(safe-area-inset-top, 0px)); left: 26px; font-weight: 600; font-size: 15px; }
+.lock-badge { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); display: grid; place-items: center; background: rgba(0,0,0,0.15); backdrop-filter: blur(6px); }
+.lock-hint { margin: 14px 0 18px; font-size: 18px; text-shadow: 0 1px 6px rgba(0,0,0,0.6); animation: lock-nudge 2.4s ease-in-out infinite; }
+.lock-bar { width: 132px; height: 5px; border-radius: 3px; background: #fff; }
+@keyframes lock-nudge { 0%, 100% { transform: translateY(0); opacity: 0.85; } 50% { transform: translateY(-6px); opacity: 1; } }
+.wall-custom { background-color: #0b1124; background-size: cover; background-position: center; }
+.wall-custom::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.05) 30%, rgba(0,0,0,0.35)); pointer-events: none; }

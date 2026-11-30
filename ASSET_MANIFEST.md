@@ -4,6 +4,9 @@ Every asset, its origin and rights status. **Nothing here is cleared for commerc
 
 | Path | What | Origin | Status |
 |---|---|---|---|
+| `src/assets/lockscreen.*` (pending) | Lock screen art supplied in chat 2026-11-30 (harbour skyline, gold J icon, "Swipe Up to Unlock") — file not yet received; drop it at this path to enable | Supplied by creative director | Pending file + rights review |
+| `src/os/LockScreen.tsx` (FallbackScene) | CSS/SVG rendition of the lock screen used until the art file arrives | Original | Placeholder |
+| User wallpapers | Photos citizens choose for their own phone background | Citizen's own device; stored locally, never uploaded | n/a |
 | `src/assets/splash-neon.webp` | Start screen "Neon" (default splash): laurel Penn app icon, JotOS wordmark, Invest/Bank/Lifestyle/Jottonia icons; includes "™" marks and the tagline "The Investor's Operating System" | Supplied by creative director, 2026-11-30 (941×1672) | Pending rights review; ™ marks are decorative, not registered |
 | `src/assets/splash-orbit.webp` | Boot splash "Orbit" (JotOS wordmark over planet sunrise) | Supplied by creative director, 2026-11-30 (converted from PNG, 1086×1448) | Provenance unknown (likely AI-generated) — **pending rights review** |
 | `src/assets/splash-emerald.webp` | Boot splash "Emerald" | Supplied by creative director, 2026-11-30 | Pending rights review |

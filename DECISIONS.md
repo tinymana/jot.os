@@ -44,6 +44,12 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | P-020 | Client refresh | Poll market every 5 s, citizen state every 20 s or on new tick, leaderboard every 30 s (no Realtime yet) | Realtime channel later if needed. |
 | P-021 | Worker code delivery | Edge Function entry imports the bundled worker from GitHub raw, **pinned to a commit SHA** | Avoids hand-copying the bundle; redeploy to change the pin. |
 
+## Creative-director requests (2026-11-30)
+| ID | Request | Implemented as |
+|---|---|---|
+| C-001 | Use the supplied lock screen as the start screen instead of the Neon splash | Swipe-up lock screen, default; supplied art slot at `src/assets/lockscreen.*` |
+| C-002 | Let players put their own picture as the phone background | Device-local photo wallpaper in Citizen ID (not uploaded; no moderation needed) |
+
 ## Rejected
 | ID | Decision | Why |
 |---|---|---|
