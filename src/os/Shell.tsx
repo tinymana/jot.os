@@ -78,6 +78,7 @@ function Home({ open }: { open: (app: AppDef) => void }) {
   );
   return (
     <div className="home">
+      <div className="home-scroll">
       <BetaNotice onFeedback={() => open(APP_BY_ID.settings)} />
       <div className="widgets">
         <button className="widget" onClick={() => open(APP_BY_ID.robinu)} aria-label={`Net worth ${formatPenn(nw.total)}, ${formatPct(ret)} this season. Open Robin U.`}>
@@ -112,6 +113,8 @@ function Home({ open }: { open: (app: AppDef) => void }) {
           <span className="label">Coming Soon</span>
         </button>
       </div>
+      <div className="page-dots" aria-hidden="true"><span className="on" /><span /></div>
+      </div>
       {folderOpen && (
         <div className="folder overlay" style={{ background: 'rgba(0,0,0,0.35)' }} onClick={() => setFolderOpen(false)}>
           <div className="folder-box" role="dialog" aria-label="Coming Soon" onClick={(e) => e.stopPropagation()}>
@@ -121,7 +124,6 @@ function Home({ open }: { open: (app: AppDef) => void }) {
           </div>
         </div>
       )}
-      <div className="page-dots" aria-hidden="true"><span className="on" /><span /></div>
       <nav className="dock" aria-label="Dock">{dock.map(tile)}</nav>
       {lockedApp && (
         <div className="overlay shade" style={{ display: 'grid', placeItems: 'center', padding: 30 }} onClick={() => setLockedApp(null)}>

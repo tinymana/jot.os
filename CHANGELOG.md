@@ -7,6 +7,8 @@
 - **Company logos** for the 24 hand-made companies and **49 industry emblems** for the ~1,000 generated companies.
 - **Division crests** next to the Bronze → Jottonia Elite badge on the Rich List.
 - **8 painted wallpapers** selectable in Citizen ID → Appearance (new: `src/os/artWallpapers.ts` picks up anything in `src/assets/wallpapers/`).
+### Fixed
+- Home screen: the dock no longer covers the first row of app icons on small phones. Widgets and apps now scroll in their own area above a fixed dock, fading out at its edge.
 
 ## [0.14.0] — 2026-12-01 — Jotheby's · first real art
 ### Art

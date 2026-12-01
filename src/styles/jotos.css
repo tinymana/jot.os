@@ -129,10 +129,13 @@ button { font: inherit; color: inherit; }
 .wall-bullion { background: radial-gradient(70% 50% at 50% 40%, #f7e3a6 0%, #c79b3f 40%, #5e4214 100%); }
 
 /* ------------------------------------------------------------ home */
-.home { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(56px + env(safe-area-inset-top, 0px)) 18px calc(58px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
-.home > * { flex-shrink: 0; } /* never squash sections; the home screen scrolls instead */
+.home { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(56px + env(safe-area-inset-top, 0px)) 18px calc(58px + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
+/* Only widgets + app grid scroll; the dock is its own strip below them, so icons never slide underneath it. */
+.home-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -18px; padding: 0 18px 8px; display: flex; flex-direction: column;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 18px), transparent); }
+.home-scroll > * { flex-shrink: 0; } /* never squash sections; the list scrolls instead */
 .home .beta-notice { margin-bottom: 12px; }
-.home .dock { position: sticky; bottom: 4px; z-index: 5; margin-top: auto; } /* pinned above the nav bar like a real phone */
+.home .dock { flex: none; margin-top: 8px; }
 .home .widgets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
 .widget {
   border-radius: 22px; padding: 14px; min-height: 120px;
