@@ -71,7 +71,9 @@ function Board({ rows, metric, zones }: { rows: LeaderRow[]; metric: Metric; zon
 const TIER_COLORS = ['#c98b4a', '#c7ced9', '#ecc976', '#9fe3ff', '#ff8fd8'];
 
 function DivisionBadge({ tier, size = 'md' }: { tier: number; size?: 'sm' | 'md' }) {
-  return <span className={`div-badge ${size}`} style={{ '--tier': TIER_COLORS[tier] ?? TIER_COLORS[0] } as CSSProperties}>{divisionName(tier)}</span>;
+  const pill = <span className={`div-badge ${size}`} style={{ '--tier': TIER_COLORS[tier] ?? TIER_COLORS[0] } as CSSProperties}>{divisionName(tier)}</span>;
+  const crest = badgeUrl(`division-${tier}`);
+  return crest ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Medal k={`division-${tier}`} size={size === 'sm' ? 20 : 36} />{pill}</span> : pill;
 }
 
 function DivisionCard({ d }: { d: Division }) {
