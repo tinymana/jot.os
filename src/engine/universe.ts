@@ -427,3 +427,22 @@ export function playerCompanyDef(r: PlayerCompanyRow): GeneratedCompany & { play
     eventRate: 0.5, earningsEveryDays: 7, player: true, founder: { id: r.founderId, name: r.founderName },
   };
 }
+
+// ------------------------------------------------------------------ Jotter: citizen rumours
+
+export const RUMOR_RULES = { cost: penn(25_000), perDay: 3, tickerCooldownTicks: 60 } as const;
+
+/** Pre-written rumours only (no free text, so nothing to moderate). The first four push up, the rest down. */
+export const RUMOR_TEMPLATES: { text: string; up: boolean }[] = [
+  { text: 'a takeover approach', up: true },
+  { text: 'a record order from the Treasury', up: true },
+  { text: 'a celebrity investor buying in', up: true },
+  { text: 'a secret breakthrough in {product}', up: true },
+  { text: 'an accounting probe', up: false },
+  { text: 'a recall of {product}', up: false },
+  { text: 'the CEO quietly selling shares', up: false },
+  { text: 'a lawsuit from a rival', up: false },
+];
+
+/** Smaller companies react more to gossip. */
+export const RUMOR_TIER_MULT: Record<Tier, number> = { mega: 0.4, large: 0.6, mid: 1, small: 1.3, micro: 1.6 };

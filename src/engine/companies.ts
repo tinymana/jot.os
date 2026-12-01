@@ -3,7 +3,7 @@ import { penn, type Minor } from './money';
 import { fundamentalsFor, generateUniverse, type Fundamentals, type Sector, type Tier } from './universe';
 import { strKey } from './rng';
 
-export { SECTORS, SECTOR_ORDER, TIERS, INDUSTRIES, LEGACY_SECTION, FOUNDING, playerCompanyDef, type Sector, type Tier, type Fundamentals, type DividendPolicy, type PlayerCompanyRow } from './universe';
+export { SECTORS, SECTOR_ORDER, TIERS, INDUSTRIES, LEGACY_SECTION, FOUNDING, playerCompanyDef, RUMOR_RULES, RUMOR_TEMPLATES, RUMOR_TIER_MULT, type Sector, type Tier, type Fundamentals, type DividendPolicy, type PlayerCompanyRow } from './universe';
 
 export interface CompanyDef {
   /** Stable id; never reuse. */

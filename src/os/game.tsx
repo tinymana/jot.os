@@ -4,7 +4,7 @@ import {
   addPriceAlert, addLimitOrder, cancelLimitOrder, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, localDivision, localProfile, markArticleRead, placeOrder,
   purchaseItem, registerCitizen, resellItem, sanitizeName, serialize, toggleEquip, toggleWatch,
   type AllTimeRow, type Avatar, type GameState, type InventoryItem, type League, type LeaderRow, type SeasonAwards, type Minor, type OrderRequest, type OrderResult,
-  type PlayerSettings, type StoreResult, type Division, type LimitOrder, type PublicProfile, CATALOG_BY_ID,
+  type PlayerSettings, type StoreResult, type NewsArticle, type Division, type LimitOrder, type PublicProfile, CATALOG_BY_ID,
 } from '../engine';
 import { rpc, supabase } from '../online/client';
 import { applyAllTime, applyAwards, applyDivision, applyHistory, applyLeaderboard, applyLeagues, applyMarket, applyMe, emptyMirror, type History, type Me, type MarketSnap } from '../online/mirror';
@@ -34,6 +34,9 @@ export interface Actions {
   foundCompany(c: { name: string; ticker: string; sector: string; industry: string; tagline: string; dividend: string }): Promise<{ ok: boolean; error?: string; ticker?: string }>;
   companyAction(ticker: string, action: 'launch'): Promise<{ ok: boolean; error?: string; readyInTicks?: number }>;
   setDividend(ticker: string, policy: string): Promise<{ ok: boolean; error?: string }>;
+  /** Jotter (online only). */
+  postRumor(ticker: string, template: number): Promise<{ ok: boolean; error?: string }>;
+  jotterFeed(): Promise<{ posts: NewsArticle[]; myToday: number } | null>;
   /** Friend leagues are online-only. */
   createLeague(name: string): Promise<{ ok: boolean; error?: string; league?: League }>;
   joinLeague(code: string): Promise<{ ok: boolean; error?: string; league?: League }>;
@@ -184,6 +187,8 @@ function LocalProvider({ children, switchMode, intent }: { children: ReactNode; 
     async foundCompany() { return { ok: false, error: 'online_only' }; },
     async companyAction() { return { ok: false, error: 'online_only' }; },
     async setDividend() { return { ok: false, error: 'online_only' }; },
+    async postRumor() { return { ok: false, error: 'online_only' }; },
+    async jotterFeed() { return null; },
     async createLeague() { return { ok: false, error: 'online_only' }; },
     async joinLeague() { return { ok: false, error: 'online_only' }; },
     async leaveLeague() { return { ok: false, error: 'online_only' }; },
@@ -467,6 +472,14 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
       const r = await rpc<{ ok: boolean; error?: string }>('jotos_set_dividend', { p_ticker: ticker, p_policy: policy });
       if (r.ok) await refreshPlayerCompanies();
       return r;
+    },
+    async postRumor(ticker, template) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_post_rumor', { p_ticker: ticker, p_template: template });
+      if (r.ok) await refreshMe();
+      return r;
+    },
+    async jotterFeed() {
+      return rpc<{ posts: NewsArticle[]; myToday: number }>('jotos_jotter_feed');
     },
     async createLeague(name) {
       const r = await rpc<{ ok: boolean; error?: string; league?: League }>('jotos_create_league', { p_name: name });

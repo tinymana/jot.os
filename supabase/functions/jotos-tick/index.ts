@@ -861,6 +861,18 @@ function playerCompanyDef(r) {
     founder: { id: r.founderId, name: r.founderName }
   };
 }
+var RUMOR_RULES = { cost: penn(25e3), perDay: 3, tickerCooldownTicks: 60 };
+var RUMOR_TEMPLATES = [
+  { text: "a takeover approach", up: true },
+  { text: "a record order from the Treasury", up: true },
+  { text: "a celebrity investor buying in", up: true },
+  { text: "a secret breakthrough in {product}", up: true },
+  { text: "an accounting probe", up: false },
+  { text: "a recall of {product}", up: false },
+  { text: "the CEO quietly selling shares", up: false },
+  { text: "a lawsuit from a rival", up: false }
+];
+var RUMOR_TIER_MULT = { mega: 0.4, large: 0.6, mid: 1, small: 1.3, micro: 1.6 };
 
 // src/engine/companies.ts
 var HAND_MADE = [
@@ -1450,6 +1462,25 @@ function founderAnnouncement(market, seed, actionId) {
   cm.fundamental += impact;
   return { id: `fa_${key.toString(36)}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: good ? "product_launch" : "product_flop", ticker, impact, data: { founder: 1 } };
 }
+function citizenRumor(market, seed, r) {
+  const cm = market.companies[r.ticker];
+  const def = COMPANY_BY_TICKER[r.ticker];
+  const tpl = RUMOR_TEMPLATES[r.template];
+  if (!cm || !def || !tpl) return null;
+  const key = strKey(r.id);
+  const size = between(seed, 0.01, 0.025, STREAM.eventSize, market.tick, key, 95) * RUMOR_TIER_MULT[def.tier];
+  const impact = tpl.up ? size : -size;
+  cm.transient += impact;
+  return {
+    id: `cr_${key.toString(36)}_${market.tick}`,
+    tick: market.tick,
+    at: market.lastTickAt,
+    kind: "rumor",
+    ticker: r.ticker,
+    impact,
+    data: { direction: tpl.up ? "up" : "down", citizen: r.author, template: r.template }
+  };
+}
 function bankruptPlayerCompanies(market, config) {
   const out = [];
   for (const d of PLAYER_COMPANIES) {
@@ -1822,6 +1853,24 @@ function articleFor(e, seed, market, config) {
     const c = COMPANY_BY_TICKER[e.ticker];
     const tpls = COMPANY_TPL[e.kind];
     if (!tpls) return null;
+    if (e.kind === "rumor" && e.data?.citizen) {
+      const tpl = RUMOR_TEMPLATES[Number(e.data.template)];
+      const rumorText = fill(tpl?.text ?? "big news", { product: pick(seed, c.products, k, 2) });
+      const author = String(e.data.citizen);
+      return {
+        ...base,
+        label: "rumor",
+        section: c.sector,
+        tickers: [c.ticker],
+        major: false,
+        headline: `Jotter buzz: ${author} hears of ${rumorText} at ${c.name}`,
+        dek: `Citizen-sourced and unverified. ${c.ticker} traders are reacting.`,
+        body: [
+          `Citizen ${author} posted on Jotter that ${c.name} (${c.ticker}) is facing ${rumorText}. The Jottonia Times has not verified the claim.`,
+          "Citizen rumours move prices briefly and then fade. Trade on facts, not gossip \u2014 or at least on better gossip."
+        ]
+      };
+    }
     const t = c.player && e.kind === "ipo" ? PLAYER_IPO : c.player && e.data?.founder && FOUNDER_TPL[e.kind] ? FOUNDER_TPL[e.kind] : pick(seed, tpls, k);
     const product = pick(seed, c.products, k, 2);
     const rumorKey = e.relatesTo ? strKey(e.relatesTo) : k;
@@ -2117,6 +2166,13 @@ function buildStep(load, nowMs = load.nowMs) {
   for (const [ticker, flow] of Object.entries(load.pressure ?? {})) {
     if (flow && COMPANY_BY_TICKER[ticker]) applyOrderPressure(market, config, ticker, flow > 0 ? "buy" : "sell", Math.abs(Number(flow)));
   }
+  const appliedRumors = [];
+  for (const r of load.rumors ?? []) {
+    appliedRumors.push(r.id);
+    const e = citizenRumor(market, seed, r);
+    const a = e && articleFor(e, seed, market, config);
+    if (a) ipoNews.push(a);
+  }
   for (const a of ipoNews) {
     a.tick = market.tick + 1;
     a.at = market.lastTickAt + config.tickMs;
@@ -2178,6 +2234,7 @@ function buildStep(load, nowMs = load.nowMs) {
     sampleEquity,
     rollover,
     appliedActions,
+    appliedRumors,
     delisted
   };
 }

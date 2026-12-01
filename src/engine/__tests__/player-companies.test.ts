@@ -66,3 +66,29 @@ describe('player-founded companies', () => {
     expect(s2.news.some((a) => a.eventKind === 'bankruptcy')).toBe(true);
   });
 });
+
+describe('Jotter citizen rumours', () => {
+  it('apply a transient nudge in the template direction, with a credited Times story, and unwind', () => {
+    const init = buildInit(13, T0);
+    const l = load(init, { rumors: [{ id: 'r1', ticker: 'QUIL', template: 0, author: 'Baron Bullion' }, { id: 'r2', ticker: 'SPIL', template: 5, author: 'Duchess' }] });
+    const x0 = { QUIL: l.market!.companies.QUIL.transient, SPIL: l.market!.companies.SPIL.transient };
+    const s1 = buildStep(l, init.lastTickAt + 60_000)!;
+    expect(s1.appliedRumors).toEqual(['r1', 'r2']);
+    expect(s1.news.find((a) => a.tickers.includes('QUIL') && a.label === 'rumor')!.headline).toContain('Baron Bullion');
+    // QUIL pushed up, SPIL pushed down (transient after one tick of decay still shows the direction)
+    expect(s1.market.companies.QUIL.transient).toBeGreaterThan(x0.QUIL * 0.985);
+    expect(s1.market.companies.SPIL.transient).toBeLessThan(x0.SPIL * 0.985);
+  });
+
+  it('cannot be farmed: buying first and selling at the peak loses money after spread, slippage, fees and the rumour cost', async () => {
+    const { RUMOR_RULES, RUMOR_TIER_MULT, TIERS, DEFAULT_CONFIG: C } = await import('../index');
+    for (const tier of Object.keys(TIERS) as (keyof typeof TIERS)[]) {
+      const depth = TIERS[tier].depth[0] * 100; // thinnest market in the tier (minor units)
+      const notional = depth * C.maxOrderDepthFraction; // the biggest allowed order
+      const best = 0.025 * RUMOR_TIER_MULT[tier]; // largest possible nudge
+      const slip = (C.slippageBpsPerDepth * C.maxOrderDepthFraction) / 10_000; // each way
+      const costs = notional * (2 * slip + 2 * C.feeBps / 10_000 + 0.002); // + ~20 bps spread
+      expect(notional * best - costs).toBeLessThan(RUMOR_RULES.cost);
+    }
+  });
+});

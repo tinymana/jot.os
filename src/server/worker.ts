@@ -5,7 +5,7 @@
  */
 import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
 import { COMPANY_BY_TICKER, playerCompanyDef, registerPlayerCompanies, type PlayerCompanyRow } from '../engine/companies';
-import { applyOrderPressure, bankruptPlayerCompanies, createMarket, founderAnnouncement, listedDefs, syncPlayerCompanies, ensureCompanies, getQuote, nextEarningsTick, spreadBpsFor, stepMarket } from '../engine/market';
+import { applyOrderPressure, bankruptPlayerCompanies, citizenRumor, createMarket, founderAnnouncement, listedDefs, syncPlayerCompanies, ensureCompanies, getQuote, nextEarningsTick, spreadBpsFor, stepMarket } from '../engine/market';
 import { articleFor } from '../engine/news';
 import { seasonFor } from '../engine/season';
 import type { Candle, MarketState, NewsArticle, SeasonInfo } from '../engine/types';
@@ -31,6 +31,8 @@ export interface WorkerLoad {
   playerCompanies?: PlayerCompanyRow[];
   /** Founder announcements waiting to be applied. */
   companyActions?: { id: string; ticker: string; action: 'launch' }[];
+  /** Jotter rumours waiting to be applied. */
+  rumors?: { id: string; ticker: string; template: number; author: string }[];
 }
 
 type TickRow = [string, number, number, number]; // ticker, tick, at, price
@@ -61,6 +63,8 @@ export interface StepPayload extends MarketPayload {
   rollover?: SeasonInfo;
   /** Founder actions applied in this run (server marks them done). */
   appliedActions?: string[];
+  /** Jotter rumours applied in this run. */
+  appliedRumors?: string[];
   /** Tickers removed from the market (bankrupt or closed player companies). */
   delisted?: string[];
 }
@@ -162,6 +166,14 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
     if (flow && COMPANY_BY_TICKER[ticker]) applyOrderPressure(market, config, ticker, flow > 0 ? 'buy' : 'sell', Math.abs(Number(flow)));
   }
 
+  const appliedRumors: string[] = [];
+  for (const r of load.rumors ?? []) {
+    appliedRumors.push(r.id);
+    const e = citizenRumor(market, seed, r);
+    const a = e && articleFor(e, seed, market, config);
+    if (a) ipoNews.push(a);
+  }
+
   // Stories created between ticks (IPOs, founder announcements) go out with the next tick, so clients that
   // already have the current tick still receive them in their incremental feed.
   for (const a of ipoNews) { a.tick = market.tick + 1; a.at = market.lastTickAt + config.tickMs; }
@@ -209,6 +221,6 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
     fromTick, toTick: market.tick, lastTickAt: market.lastTickAt,
     market: trimMarket(market), earnings: earningsFor(seed, config, market), quotes: quotesFor(market),
     ticks, candles: [...touched.values()], news: news.slice(-150), dividends, sampleEquity, rollover,
-    appliedActions, delisted,
+    appliedActions, appliedRumors, delisted,
   };
 }

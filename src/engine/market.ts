@@ -1,5 +1,5 @@
 import type { EconomyConfig } from './config';
-import { COMPANIES, COMPANY_BY_TICKER, PLAYER_COMPANIES, playerCompaniesVersion, SECTORS, UNIVERSE, UNIVERSE_INDEX, type CompanyDef, type Sector } from './companies';
+import { COMPANIES, COMPANY_BY_TICKER, PLAYER_COMPANIES, playerCompaniesVersion, RUMOR_TEMPLATES, RUMOR_TIER_MULT, SECTORS, UNIVERSE, UNIVERSE_INDEX, type CompanyDef, type Sector } from './companies';
 import type { Minor } from './money';
 import { between, hash32, normal, pickIndex, STREAM, strKey, uniform } from './rng';
 import type { CompanyMarket, MarketEvent, MarketEventKind, MarketState, Regime } from './types';
@@ -74,6 +74,23 @@ export function founderAnnouncement(market: MarketState, seed: number, actionId:
   const impact = good ? between(seed, 0.02, 0.08, STREAM.eventSize, market.tick, key, 92) : -between(seed, 0.02, 0.07, STREAM.eventSize, market.tick, key, 93);
   cm.fundamental += impact;
   return { id: `fa_${key.toString(36)}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: good ? 'product_launch' : 'product_flop', ticker, impact, data: { founder: 1 } };
+}
+
+/**
+ * A citizen's Jotter rumour: a transient nudge (1–2.5% × tier multiplier) that unwinds like other rumours.
+ * Size comes from the secret seed; direction from the template.
+ */
+export function citizenRumor(market: MarketState, seed: number, r: { id: string; ticker: string; template: number; author: string }): MarketEvent | null {
+  const cm = market.companies[r.ticker];
+  const def = COMPANY_BY_TICKER[r.ticker];
+  const tpl = RUMOR_TEMPLATES[r.template];
+  if (!cm || !def || !tpl) return null;
+  const key = strKey(r.id);
+  const size = between(seed, 0.01, 0.025, STREAM.eventSize, market.tick, key, 95) * RUMOR_TIER_MULT[def.tier];
+  const impact = tpl.up ? size : -size;
+  cm.transient += impact;
+  return { id: `cr_${key.toString(36)}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: 'rumor', ticker: r.ticker, impact,
+    data: { direction: tpl.up ? 'up' : 'down', citizen: r.author, template: r.template } };
 }
 
 /** Player companies whose price has sunk to the floor go bankrupt and are delisted (shares become worthless). */

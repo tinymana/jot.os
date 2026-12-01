@@ -39,7 +39,7 @@ export const APPS: AppDef[] = [
   { id: 'motors', statusBg: '#140a0a', name: 'Jot Motors', icon: 'car', tile: 'linear-gradient(145deg,#c0392b,#5e130c)', permissions: ['store:buy'], availability: 'mvp', component: lazy(() => import('../apps/Motors')) },
   { id: 'jotbnb', statusBg: '#160b10', name: 'Jotbnb', icon: 'home', tile: 'linear-gradient(145deg,#ff6f91,#b3314f)', permissions: ['store:buy'], availability: 'mvp', component: lazy(() => import('../apps/Jotbnb')) },
   { id: 'marina', statusBg: '#06121a', name: 'Marina', icon: 'ship', tile: 'linear-gradient(145deg,#4fc3e0,#145a7a)', permissions: ['store:buy'], availability: 'mvp', component: lazy(() => import('../apps/Marina')) },
-  { id: 'jotter', name: 'Jotter', icon: 'people', tile: 'linear-gradient(145deg,#5b8cff,#2a4bb0)', permissions: [], availability: 'later', teaser: 'A moderated social feed for stock talk and bragging.' },
+  { id: 'jotter', statusBg: '#07101f', name: 'Jotter', icon: 'people', tile: 'linear-gradient(145deg,#5b8cff,#2a4bb0)', permissions: ['market:read'], availability: 'mvp', component: lazy(() => import('../apps/Jotter')) },
   { id: 'messages', name: 'Messages', icon: 'bell', tile: 'linear-gradient(145deg,#33c98f,#117a52)', permissions: [], availability: 'later', teaser: 'Friend invitations and private chat with block/report tools.' },
 ];
 

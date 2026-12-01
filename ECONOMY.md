@@ -84,6 +84,11 @@ Every price-moving event generates its article at the same tick. Rumors are labe
 - **Bankruptcy:** price at the Ꞩ1 floor after a tick → delisted; positions deleted (worthless), open limit orders cancelled. Per-tick move limits mean a collapse takes many ticks.
 - **Round end:** citizen companies close with the round (everything resets anyway).
 
+## 5d. Jotter rumours (A-021)
+- Cost Ꞩ25,000 (destroyed to `sys:registry`); ≤3 per citizen per market day; one per ticker per 60 ticks.
+- Effect: transient log move of 1–2.5% (seed-decided) × tier multiplier (mega 0.4, large 0.6, mid 1, small 1.3, micro 1.6), direction from the chosen template; unwinds with the usual 0.985/tick transient retention (half-life ≈ 46 ticks).
+- Anti-farming: for the largest allowed order in the thinnest market of each tier, best-case gain minus round-trip spread, slippage and fees is below the cost (`player-companies.test.ts`).
+
 ## 6. Dividends
 Payers distribute once per market day: `perShare = round(price × dividendPerDay)`. On the same tick the fundamental drops by `ln(1 − perShare/price)` (ex-dividend), so dividends are cash flow, **not free money**. Paid from `sys:issuers`.
 

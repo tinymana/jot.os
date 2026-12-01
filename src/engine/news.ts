@@ -1,4 +1,4 @@
-import { COMPANY_BY_TICKER, JOT12, SECTORS, TIERS, type Sector } from './companies';
+import { COMPANY_BY_TICKER, JOT12, RUMOR_TEMPLATES, SECTORS, TIERS, type Sector } from './companies';
 import type { EconomyConfig } from './config';
 import { listedDefs, REGIME_LABEL } from './market';
 import { formatPct, formatPenn } from './money';
@@ -103,6 +103,18 @@ export function articleFor(
     const c = COMPANY_BY_TICKER[e.ticker];
     const tpls = COMPANY_TPL[e.kind];
     if (!tpls) return null;
+    if (e.kind === 'rumor' && e.data?.citizen) {
+      const tpl = RUMOR_TEMPLATES[Number(e.data.template)];
+      const rumorText = fill(tpl?.text ?? 'big news', { product: pick(seed, c.products, k, 2) });
+      const author = String(e.data.citizen);
+      return {
+        ...base, label: 'rumor', section: c.sector, tickers: [c.ticker], major: false,
+        headline: `Jotter buzz: ${author} hears of ${rumorText} at ${c.name}`,
+        dek: `Citizen-sourced and unverified. ${c.ticker} traders are reacting.`,
+        body: [`Citizen ${author} posted on Jotter that ${c.name} (${c.ticker}) is facing ${rumorText}. The Jottonia Times has not verified the claim.`,
+          'Citizen rumours move prices briefly and then fade. Trade on facts, not gossip — or at least on better gossip.'],
+      };
+    }
     const t = c.player && e.kind === 'ipo' ? PLAYER_IPO : c.player && e.data?.founder && FOUNDER_TPL[e.kind] ? FOUNDER_TPL[e.kind]! : pick(seed, tpls, k);
     const product = pick(seed, c.products, k, 2);
     const rumorKey = e.relatesTo ? strKey(e.relatesTo) : k;

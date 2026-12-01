@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.0] — 2026-12-01 — Jotter
+### Added
+- **Jotter** (online): spread a rumour about any listed stock for Ꞩ25,000 — pick one of eight pre-written rumours (no free text, nothing to moderate). It nudges the price for about an hour (bigger for small caps), and the Jottonia Times prints it as an unverified, credited "Jotter buzz" story. Limits: 3 per citizen per market day, one per stock per hour. A test proves buying first and selling at the peak can't beat the cost.
+- Server: `jotos.rumors`, `jotos_post_rumor`, `jotos_jotter_feed`; the worker applies rumours as transient moves.
+
 ## [0.11.0] — 2026-12-01 — Jot Motors, Marina, Jotbnb · art pipeline
 ### Added
 - **Three new store apps:** Jot Motors (cars), Marina (boats) and Jotbnb (property), with 16 new high-end items (catalogue 40 → 56) and each store's own look; Jotazon keeps everyday luxuries.
