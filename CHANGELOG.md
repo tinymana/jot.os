@@ -6,7 +6,7 @@
 - **App icons** for all 11 apps on the home screen and dock.
 - **Company logos** for the 24 hand-made companies and **49 industry emblems** for the ~1,000 generated companies.
 - **Division crests** next to the Bronze → Jottonia Elite badge on the Rich List.
-- **12 wallpapers** (8 painted Jottonia scenes + clouds, emerald silk, neon wave, alpine lake) selectable in Citizen ID → Appearance (new: `src/os/artWallpapers.ts` picks up anything in `src/assets/wallpapers/`).
+- **17 wallpapers** (8 painted Jottonia scenes; clouds, emerald silk, neon wave, alpine lake; a 5-piece "Glam" set) selectable in Citizen ID → Appearance (new: `src/os/artWallpapers.ts` picks up anything in `src/assets/wallpapers/`).
 ### Fixed
 - Home screen: the dock no longer covers the first row of app icons on small phones. Widgets and apps now scroll in their own area above a fixed dock, fading out at its edge.
 
