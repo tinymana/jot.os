@@ -162,6 +162,10 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
     if (flow && COMPANY_BY_TICKER[ticker]) applyOrderPressure(market, config, ticker, flow > 0 ? 'buy' : 'sell', Math.abs(Number(flow)));
   }
 
+  // Stories created between ticks (IPOs, founder announcements) go out with the next tick, so clients that
+  // already have the current tick still receive them in their incremental feed.
+  for (const a of ipoNews) { a.tick = market.tick + 1; a.at = market.lastTickAt + config.tickMs; }
+
   let due = Math.floor((nowMs - market.lastTickAt) / config.tickMs);
   if (due > config.maxCatchUpTicks) {
     market.lastTickAt += (due - config.maxCatchUpTicks) * config.tickMs; // the market "sleeps" beyond the cap

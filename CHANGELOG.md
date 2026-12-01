@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0] — 2026-12-01 — Citizen companies
+### Added
+- **Player-founded companies** (online): found a company for Ꞩ250,000 (Ꞩ50,000 registration fee + 20,000 founder shares at Ꞩ10.00), pick name, ticker, sector, industry, slogan and dividend policy. It lists on the Jottonia Exchange within a minute with a Times story, and every citizen can trade it (small-cap dynamics).
+- **Founder desk:** once per market day, pay Ꞩ20,000 to announce a product — a hit or a flop decided by the secret market seed (negative expected value vs. cost, so it can't be farmed). Change dividend policy any time.
+- **Bankruptcy:** a citizen company at the Ꞩ1 floor is delisted, its shares become worthless and open orders are cancelled. All citizen companies close at the round reset.
+- Robin U: **Citizen companies** list and **Start a company** form; "Citizen-founded by …" badge on stock pages.
+- Server: `player_companies`, `company_actions`, `reserved_names` (all 2,000 universe tickers), `jotos_found_company`, `jotos_company_action`, `jotos_set_dividend`, `jotos_player_companies`; worker lists/delists companies and applies announcements.
+
 ## [0.9.0] — 2026-12-01 — Limit orders, mobile pass
 ### Fixed (mobile & browsers)
 - Order ticket could open part-way down the screen when launched from the bottom of a stock page; it now always fills the app screen.

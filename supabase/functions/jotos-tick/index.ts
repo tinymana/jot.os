@@ -2117,6 +2117,10 @@ function buildStep(load, nowMs = load.nowMs) {
   for (const [ticker, flow] of Object.entries(load.pressure ?? {})) {
     if (flow && COMPANY_BY_TICKER[ticker]) applyOrderPressure(market, config, ticker, flow > 0 ? "buy" : "sell", Math.abs(Number(flow)));
   }
+  for (const a of ipoNews) {
+    a.tick = market.tick + 1;
+    a.at = market.lastTickAt + config.tickMs;
+  }
   let due = Math.floor((nowMs - market.lastTickAt) / config.tickMs);
   if (due > config.maxCatchUpTicks) {
     market.lastTickAt += (due - config.maxCatchUpTicks) * config.tickMs;

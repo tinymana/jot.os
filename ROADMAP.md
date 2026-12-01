@@ -42,7 +42,8 @@ Each phase ends with a milestone report and an approval gate.
 - [x] Retention pack: divisions, rank alerts, public Citizen IDs
 - [x] Friends Beta basics: passcode sign-in, in-game feedback, beta notices
 - [x] **Market expansion:** 11 real-market sectors with industries; 1,000 → 2,000 listed companies (tiered simulation within free-tier limits); fundamentals (revenue, EPS, P/E, debt, dividends); Robin U screener & sector indices
-- [ ] **Player-founded companies & IPOs:** incorporate for a fee, issue shares, set dividend policy; companies can fail; reset each round
+- [x] Limit and stop-loss orders
+- [x] **Player-founded companies & IPOs:** incorporate for a fee, issue shares, set dividend policy; companies can fail; reset each round
 - [ ] 50 companies, 100 goods; balance across thousands of seasons
 - [ ] Optional web push with explicit opt-in
 - [ ] Limit orders (if approved); depreciation/condition (if approved)

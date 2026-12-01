@@ -25,6 +25,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | A-017 | Custom domain **spenn.now** for the website and game (GitHub Pages via `public/CNAME`; DNS A records → GitHub Pages, `www` CNAME → tinymana.github.io). | Creative director, 2026-11-30 |
 | A-018 | **Email + 6-digit passcode sign-in** replaces magic links ("this email thing is too much"). Phone-style passcode keypad; no emails are sent (Supabase "Confirm email" off). Guests keep their citizen by adding email + passcode. Forgotten passcodes are reset by the owner during the beta. A 6-digit code is weak protection, acceptable only because Spenn is fictional; Supabase rate-limits sign-in attempts. | Creative director, 2026-12-01 |
 | A-019 | **Limit and stop-loss orders** approved as the next feature alongside player companies: good-til-round-end, ≤20 open, no cash reservation (cancel if unaffordable at trigger), limits never fill worse than their price, stops sell at market. | Creative director, 2026-12-01 |
+| A-020 | **Player-founded companies** approved (classic Jottonia DNA): online only; one per citizen per round, ≤50 per round; Ꞩ50k fee + Ꞩ200k founder stake at Ꞩ10/share; founder product announcements Ꞩ20k, once per market day, seed-decided 55% hit / 45% flop; dividend policy none/low/high; bankrupt at the Ꞩ1 floor; all close at round end. | Creative director, 2026-12-01 |
 
 ## Proposed (in use as reversible defaults — please approve, amend or reject)
 | ID | Decision | Default | Rationale / alternatives |

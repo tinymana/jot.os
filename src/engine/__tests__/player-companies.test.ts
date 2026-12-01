@@ -33,7 +33,9 @@ describe('player-founded companies', () => {
     const s1 = buildStep(load(init, { playerCompanies: [row()], companyActions: [] }), init.lastTickAt + 60_000)!;
     expect(s1.market.companies.ZZQX).toBeDefined();
     expect(s1.quotes.some((q) => q.ticker === 'ZZQX')).toBe(true);
-    expect(s1.news.some((a) => a.eventKind === 'ipo' && a.headline.includes('Baron Bullion'))).toBe(true);
+    const ipo = s1.news.find((a) => a.eventKind === 'ipo' && a.headline.includes('Baron Bullion'));
+    expect(ipo).toBeDefined();
+    expect(ipo!.tick).toBeGreaterThan(init.tick); // delivered with the next tick, not the one clients already have
 
     const l2 = load({ ...init, market: s1.market, tick: s1.toTick, lastTickAt: s1.lastTickAt } as never, { playerCompanies: [row()], companyActions: [{ id: 'a1', ticker: 'ZZQX', action: 'launch' }] });
     l2.nowMs = s1.lastTickAt + 60_000;

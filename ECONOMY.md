@@ -77,6 +77,13 @@ Every price-moving event generates its article at the same tick. Rumors are labe
 - **News volume** at 1,000 companies ≈ 170 stories per market day; minor small-company stories go to the Times "Wire". Daily brief: Jot-12 = the first 12 hand-made companies, plus breadth across all listings.
 - **Server load:** ≈1.7 ms per tick for 1,000 companies; the world row keeps 16 raw prices + the open candle per company; catch-up writes at most 40,000 price rows per run.
 
+## 5c. Citizen companies (DECISIONS A-020)
+- **Founding:** Ꞩ50,000 registration fee to `sys:registry` (destroyed) + Ꞩ200,000 from cash to `sys:market` for 20,000 founder shares at the Ꞩ10.00 IPO price (cost basis Ꞩ200,000). Net worth falls by the fee only.
+- **Definition:** small cap, 20m shares, LP depth Ꞩ3m, volatility = sector range × 1.4, beta from the sector, news rate ×0.5, weekly earnings, dividend 0 / 0.05% / 0.10% per market day (ex-dividend drop applies). Deterministic from the stored row (`playerCompanyDef`), identical on server and client.
+- **Founder announcement:** Ꞩ20,000 (destroyed); outcome from the secret seed: 55% launch +2–8%, 45% flop −2–7% (permanent, log). Expected move ≈ +0.7%; for a founder holding the full stake (~Ꞩ200k) that is ≈ Ꞩ1.4k against a Ꞩ20k cost, so it can't be farmed even with a much larger position.
+- **Bankruptcy:** price at the Ꞩ1 floor after a tick → delisted; positions deleted (worthless), open limit orders cancelled. Per-tick move limits mean a collapse takes many ticks.
+- **Round end:** citizen companies close with the round (everything resets anyway).
+
 ## 6. Dividends
 Payers distribute once per market day: `perShare = round(price × dividendPerDay)`. On the same tick the fundamental drops by `ln(1 − perShare/price)` (ex-dividend), so dividends are cash flow, **not free money**. Paid from `sys:issuers`.
 
