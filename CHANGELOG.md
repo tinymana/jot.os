@@ -3,6 +3,7 @@
 ## [0.14.0] — 2026-12-01 — Jotheby's · first real art
 ### Art
 - First commissioned art in the game: 19 medals for achievements and trophies (Rich List records, Hall of Fame, Citizen IDs and the round recap).
+- Item renders for the Suborbital Rocket Ticket, Gold Toilet, Self-Portrait Mural, Abstract Marble Cat and Chandelier (Jotazon, inventory, Jotheby's).
 ### Added
 - **Jotheby's auctions** (online): 16 one-of-a-kind lots (catalogue 56 → 72), three on the block at a time, staggered ~8 h apart, each running 24 h; affordable lots first, grander as the round goes on. Bids must beat the last by 5%; a bid in the final five minutes extends the sale; the highest bidder who can still pay at the hammer wins; outbid notifications. Lots give big fame but resell for 50% (trophies, not investments). Never sold in stores.
 - Server: `auction_lots`, `auction_bids`, `jotos_place_bid`, `jotos_auctions`, per-tick settlement and scheduling.
