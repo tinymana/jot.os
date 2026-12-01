@@ -196,6 +196,9 @@ try {
     await c.scrollIntoViewIfNeeded();
     await c.waitFor();
     await shot(page, '16b-credits');
+    await page.getByRole('button', { name: /The Man Who Drew the Map/ }).click();
+    await page.getByRole('heading', { name: 'The Man Who Drew the Map' }).waitFor();
+    await shot(page, '16c-andersen-feature');
   });
   await step('settings & demo season rollover archives results', async () => {
     await page.goto(`${BASE}play/#/app/settings`); // same document: hash navigation, no splash

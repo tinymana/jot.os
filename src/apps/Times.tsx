@@ -4,6 +4,7 @@ import { useGame } from '../os/game';
 import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
 import { AppHeader, Change, timeAgo } from '../ui/common';
+import { FEATURE_BY_ID, FEATURES } from './timesFeatures';
 
 const theme = {
   '--app-bg': '#f6f1e4', '--app-ink': '#1d1a14', '--app-accent': '#1d1a14', '--app-accent-ink': '#f6f1e4',
@@ -22,7 +23,7 @@ export default function Times({ sub }: AppProps) {
   const [view, id] = sub;
   return (
     <div className="app-scroll" style={{ ...theme, background: 'var(--app-bg)', color: 'var(--app-ink)' }}>
-      {view === 'article' && id ? <Article id={id} /> : <Front />}
+      {view === 'article' && id ? <Article id={id} /> : view === 'feature' && id ? <FeatureView id={id} /> : <Front />}
     </div>
   );
 }
@@ -70,6 +71,18 @@ function Front() {
           </button>
         </article>
       )}
+      {sec === 'all' && FEATURES.map((f) => (
+        <div key={f.id} className="section" style={{ marginTop: 0 }}>
+          <button onClick={() => nav.go(`/app/times/feature/${f.id}`)} aria-label={`${f.kicker}: ${f.headline}`}
+            style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: 12, alignItems: 'center', width: '100%', boxSizing: 'border-box', padding: '10px 12px', background: 'var(--app-card)', borderRadius: 12, borderLeft: '4px solid #8a6a1f' }}>
+            {f.image && <img src={f.image} alt="" aria-hidden="true" width={56} height={56} style={{ width: 56, height: 56, borderRadius: 8, objectFit: 'cover', flex: 'none' }} />}
+            <span>
+              <span style={{ display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.12em', color: '#8a6a1f' }}>{f.kicker}</span>
+              <span style={{ display: 'block', fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: '1.1em', lineHeight: 1.2 }}>{f.headline}</span>
+            </span>
+          </button>
+        </div>
+      ))}
       <ul className="list" style={{ padding: '0 18px' }}>
         {rest.map((a) => (
           <li key={a.id}>
@@ -129,6 +142,26 @@ function Article({ id }: { id: string }) {
           </ul>
         </div>
       )}
+    </>
+  );
+}
+
+function FeatureView({ id }: { id: string }) {
+  const nav = useNav();
+  const f = FEATURE_BY_ID[id];
+  if (!f) return <><AppHeader back title="Story" /><div className="empty">This story has scrolled out of the archive.</div></>;
+  return (
+    <>
+      <div style={{ padding: '0 10px' }}><button className="back-btn" onClick={() => nav.back()}>‹ The Times</button></div>
+      <article className="section" style={{ marginTop: 0 }}>
+        <span className="pill" style={{ background: '#8a6a1f', color: '#f6f1e4' }}>{f.kicker}</span>
+        <h1 tabIndex={-1} data-autofocus style={{ fontFamily: 'var(--font-serif)', fontSize: '1.9em', lineHeight: 1.12, margin: '10px 0 8px' }}>{f.headline}</h1>
+        <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: '1.1em', color: 'var(--app-muted)', margin: '0 0 8px' }}>{f.dek}</p>
+        {f.image && <img src={f.image} alt="The Andersen Monument in Founders’ Square" style={{ width: '100%', borderRadius: 10, margin: '6px 0' }} />}
+        <p className="note" style={{ borderTop: '1px solid var(--app-line)', borderBottom: '1px solid var(--app-line)', padding: '8px 0' }}>By the Culture Desk · Founders’ Square</p>
+        {f.body.map((para, i) => <p key={i} style={{ fontFamily: 'var(--font-serif)', fontSize: '1.08em', lineHeight: 1.6 }}>{para}</p>)}
+        <p className="note">{f.footnote}</p>
+      </article>
     </>
   );
 }

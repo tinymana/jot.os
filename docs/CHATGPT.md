@@ -127,6 +127,19 @@ These items are in the game but were cut from busy image sheets. Redoing them in
 
 ---
 
+## Batch 5 — The Andersen Monument · 1 image
+
+A tribute to Jahn Otto Andersen, creator of the original Jottonia. It shows up in the Jottonia Times feature "The Man Who Drew the Map".
+
+**Folder:** `feature/` · **File:** `andersen-monument.png` · **Size:** landscape 2048×1365.
+
+**Style line for this image only:**
+> Cinematic digital painting, golden hour, fictional city.
+
+**Prompt:** A grand bronze statue on a marble plinth in a sunny city square (Founders' Square), seen from a low angle and slightly from behind. The figure stands looking out over a harbour full of yachts, holding a rolled-up map. Pigeons sit on the plinth, a few tiny tourists take photos, and an airship floats in the sky. **The face must not be visible or recognisable:** show it from behind or in silhouette, because this honours a real person. No text or plaque lettering.
+
+---
+
 ## Later (don't start yet)
 
 - **City Hall** app icon: done already.

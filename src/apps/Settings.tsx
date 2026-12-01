@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type CSSProperties } from 'react';
 import { CATALOG_BY_ID, DEMO_TICK_SPEEDS, ECONOMY_VERSION, formatPenn, sanitizeName, type PlayerSettings } from '../engine';
 import { prefs, useGame } from '../os/game';
+import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
 import { HAS_LOCK_ART } from '../os/LockScreen';
 import { DEFAULT_SPLASH, type SplashStyle } from '../os/Splash';
@@ -26,6 +27,7 @@ function Toggle({ label, checked, onChange, hint }: { label: string; checked: bo
 
 export default function Settings(_: AppProps) {
   const { state, mode, actions, online } = useGame();
+  const nav = useNav();
   const p = state.player!;
   const s = p.settings;
   const [editing, setEditing] = useState(false);
@@ -187,6 +189,7 @@ export default function Settings(_: AppProps) {
           <div style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 700, margin: '6px 0 4px' }}>Jahn Otto Andersen</div>
           <div className="note" style={{ marginTop: 0 }}>Creator of the original Jottonia</div>
           <p className="note">JotOS is a love letter to the game that started it all. Thank you for building the Republic we grew up trading in.</p>
+          <button className="btn small secondary" onClick={() => nav.go('/app/times/feature/andersen')}>Read “The Man Who Drew the Map” ›</button>
         </div>
       </div>
       <p className="note" style={{ padding: '0 18px', textAlign: 'center' }}>JotOS · A Tiny Mana Studios game · All names provisional</p>
