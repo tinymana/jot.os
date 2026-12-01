@@ -1,0 +1,30 @@
+# Checks every hour that the live Jottonia market is ticking and that backups are fresh.
+# A failed run makes GitHub email the repo owner. Scheduled runs only fire from the default branch (main).
+name: Market watchdog
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  push:
+    branches: ['claude/jotos-game-dev-iig3b5']
+    paths: ['.github/workflows/watchdog.yml']
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check market health
+        env:
+          URL: https://epvpekylasvxoipxyvku.supabase.co/rest/v1/rpc/jotos_health
+          KEY: sb_publishable_TLoH_YF1GCoDR4ts-hPLnQ_N12xZ-YT # public publishable key (safe to commit)
+        run: |
+          body=$(curl -sS --retry 3 --retry-delay 10 -m 20 -X POST "$URL" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
+          echo "$body"
+          echo "$body" | jq -e '.ok == true' > /dev/null || { echo "::error::Market is not ticking (lag $(echo "$body" | jq .lagSeconds)s)"; exit 1; }
+          last=$(echo "$body" | jq -r '.lastBackupAt // empty')
+          if [ -z "$last" ] || [ $(( $(date +%s) - $(date -d "$last" +%s) )) -gt 129600 ]; then
+            echo "::error::No citizen-data backup in the last 36 hours"; exit 1
+          fi
+          echo "Healthy."

@@ -1,0 +1,35 @@
+{
+  "name": "jotos",
+  "private": true,
+  "version": "0.1.0",
+  "description": "JotOS \u2014 the phone of the Investor's Republic of Jottonia. A Tiny Mana Studios game (working title).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "balance": "vite-node scripts/balance.ts",
+    "e2e": "node scripts/e2e-smoke.mjs",
+    "build:worker": "node scripts/build-worker.mjs",
+    "e2e:online": "node scripts/e2e-online.mjs",
+    "e2e:mobile": "node scripts/e2e-mobile.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vite-node": "^2.1.8",
+    "vitest": "^2.1.8"
+  }
+}
