@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.1] — 2026-12-01 — Back button fix
+### Fixed
+- **Back no longer closes an app from an inner screen.** Apps reopen where you left them (for example a stock page in Robin U). Back used to take you straight to the home screen; it now steps up inside the app first (stock → Robin U → home). This covers the on-screen Back button, Escape, and the phone's own back gesture or browser back. It applies to every app and to the app switcher.
+- Browser test: new step covering both the on-screen Back and the browser back.
+
 ## [0.15.0] — 2026-12-01 — Art drop
 ### Art
 - **51 of 56 store items** now have real art (Jotazon, Jot Motors, Marina, Jotbnb). Still drawn placeholders: studio, condo, townhouse, airship hotel.

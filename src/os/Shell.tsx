@@ -240,7 +240,10 @@ export function Shell() {
 
   const open = useCallback((a: AppDef) => {
     const sub = lastSub.current[a.id] ?? [];
-    nav.go(`/app/${a.id}${sub.length ? `/${sub.join('/')}` : ''}`);
+    // Resuming on an inner screen: put the app's first screen underneath it in history, so both our Back button
+    // and the phone's own back gesture step back inside the app instead of closing it.
+    nav.go(`/app/${a.id}`);
+    if (sub.length) nav.go(`/app/${a.id}/${sub.join('/')}`);
   }, [nav]);
 
   useEffect(() => {

@@ -172,6 +172,25 @@ try {
     await page.getByRole('button', { name: 'Switch to Robin U' }).click();
     await page.locator('[data-app="robinu"]').getByRole('button', { name: 'Trade', exact: true }).waitFor(); // state preserved: still on stock page
   });
+  await step('Back from a resumed inner screen stays in the app', async () => {
+    const rh = page.locator('[data-app="robinu"]');
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await page.getByRole('button', { name: /^Robin U/ }).first().click();
+    await rh.getByRole('button', { name: 'Trade', exact: true }).waitFor(); // resumed on the stock page
+    await page.locator('.navbar').getByRole('button', { name: 'Back' }).click();
+    await rh.getByText('Buying power').waitFor(); // Robin U home, not the phone home screen
+    if (!(await page.evaluate(() => location.hash)).match(/^#\/app\/robinu$/)) throw new Error('expected Robin U home, got ' + await page.evaluate(() => location.hash));
+    // Same again with the phone's own back gesture (browser history): must also land on Robin U home first.
+    await rh.getByRole('button', { name: 'Browse all listings' }).click();
+    await page.waitForFunction(() => location.hash === '#/app/robinu/markets');
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await page.getByRole('button', { name: /^Robin U/ }).first().click();
+    await page.waitForFunction(() => location.hash === '#/app/robinu/markets');
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#/app/robinu');
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#/');
+  });
   await step('progress persists across reload', async () => {
     await page.reload();
     await page.getByRole('button', { name: /lock screen|tap to begin/ }).waitFor();
