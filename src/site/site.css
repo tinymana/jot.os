@@ -30,7 +30,7 @@ section.wrap { padding-top: 72px; }
 .btn-ghost { color: var(--ink); border: 1.5px solid var(--gold); background: transparent; }
 
 .hero { position: relative; }
-.hero img { display: block; width: 100%; height: auto; max-height: 72vh; object-fit: cover; object-position: center 40%; }
+.hero img { display: block; width: 100%; height: auto; max-height: 72vh; object-fit: cover; object-position: center top; } /* if the art must be trimmed, trim the skyline, never the wordmark */
 .hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: linear-gradient(180deg, transparent, var(--bg)); pointer-events: none; }
 .hero-copy { position: relative; z-index: 1; margin-top: 20px; text-align: center; }
 .hero-copy h1 { font-size: clamp(32px, 5.5vw, 60px); background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }

@@ -7,6 +7,7 @@
   - The new company's page shows "Your IPO is being processed" until the next tick, then switches to the live chart.
   - Back from it goes to Robin U, not the finished form.
   - Robin U, the Times and the screener skip stocks that have no quote yet.
+- **Website banner:** on wide screens the art was trimmed from the top, cutting off the Jottonia wordmark. It now trims only the skyline at the bottom, so the wordmark and the ticker strip always show.
 - **Automatic crash reports.** When the safety net catches a crash (or an uncaught error), it sends the error, the screen, the version and the device to the feedback inbox as an "[auto crash report]" bug, at most once per crash per session. A second blank-screen report (tapping a Rich List rank alert) couldn't be reproduced on either the old or the new build, even with the player's own data and companies deleted mid-session. The next occurrence will report itself.
 - **The safety net now covers the whole page**, including the server connection layer.
 - **No more blank screens from crashes.** Every app (and the phone itself) now catches crashes and shows a "hit a snag" card with Try again, Home and Reload, instead of a blank screen.
