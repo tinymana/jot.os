@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.0] — 2026-12-01 — Bank loans
+### Added
+- **Bank of Jottonia loans:** borrow up to 50% of your net worth (up to 1.5× buying power), 0.20% interest added each market day, margin call (stocks sold, loan repaid) if assets fall below 125% of the debt. Net worth everywhere subtracts the loan; loans end with the round. Loan desk in the Bank app.
+- Tunables in `config.ts`: `loanMaxLtv`, `loanInterestBpsPerDay`, `loanMarginCoverage`.
+
 ## [0.12.0] — 2026-12-01 — Jotter
 ### Added
 - **Jotter** (online): spread a rumour about any listed stock for Ꞩ25,000 — pick one of eight pre-written rumours (no free text, nothing to moderate). It nudges the price for about an hour (bigger for small caps), and the Jottonia Times prints it as an unverified, credited "Jotter buzz" story. Limits: 3 per citizen per market day, one per stock per hour. A test proves buying first and selling at the peak can't beat the cost.

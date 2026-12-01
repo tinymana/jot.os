@@ -1,7 +1,7 @@
 import { JOT12, playerCompanyDef, registerPlayerCompanies } from '../engine/companies';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  addPriceAlert, addLimitOrder, cancelLimitOrder, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, localDivision, localProfile, markArticleRead, placeOrder,
+  addPriceAlert, addLimitOrder, borrow, cancelLimitOrder, repay, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, localDivision, localProfile, markArticleRead, placeOrder,
   purchaseItem, registerCitizen, resellItem, sanitizeName, serialize, toggleEquip, toggleWatch,
   type AllTimeRow, type Avatar, type GameState, type InventoryItem, type League, type LeaderRow, type SeasonAwards, type Minor, type OrderRequest, type OrderResult,
   type PlayerSettings, type StoreResult, type NewsArticle, type Division, type LimitOrder, type PublicProfile, CATALOG_BY_ID,
@@ -34,6 +34,9 @@ export interface Actions {
   foundCompany(c: { name: string; ticker: string; sector: string; industry: string; tagline: string; dividend: string }): Promise<{ ok: boolean; error?: string; ticker?: string }>;
   companyAction(ticker: string, action: 'launch'): Promise<{ ok: boolean; error?: string; readyInTicks?: number }>;
   setDividend(ticker: string, policy: string): Promise<{ ok: boolean; error?: string }>;
+  /** Bank of Jottonia loans. */
+  borrow(amount: Minor): Promise<{ ok: boolean; error?: string }>;
+  repay(amount: Minor): Promise<{ ok: boolean; error?: string }>;
   /** Jotter (online only). */
   postRumor(ticker: string, template: number): Promise<{ ok: boolean; error?: string }>;
   jotterFeed(): Promise<{ posts: NewsArticle[]; myToday: number } | null>;
@@ -188,6 +191,8 @@ function LocalProvider({ children, switchMode, intent }: { children: ReactNode; 
     async companyAction() { return { ok: false, error: 'online_only' }; },
     async setDividend() { return { ok: false, error: 'online_only' }; },
     async postRumor() { return { ok: false, error: 'online_only' }; },
+    async borrow(amount) { return act((s, t) => borrow(s, amount, t)); },
+    async repay(amount) { return act((s, t) => repay(s, amount, t)); },
     async jotterFeed() { return null; },
     async createLeague() { return { ok: false, error: 'online_only' }; },
     async joinLeague() { return { ok: false, error: 'online_only' }; },
@@ -471,6 +476,16 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
     async setDividend(ticker, policy) {
       const r = await rpc<{ ok: boolean; error?: string }>('jotos_set_dividend', { p_ticker: ticker, p_policy: policy });
       if (r.ok) await refreshPlayerCompanies();
+      return r;
+    },
+    async borrow(amount) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_borrow', { p_amount: amount });
+      if (r.ok) await refreshMe();
+      return r;
+    },
+    async repay(amount) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_repay', { p_amount: amount });
+      if (r.ok) await refreshMe();
       return r;
     },
     async postRumor(ticker, template) {

@@ -52,6 +52,14 @@ export interface EconomyConfig {
   companyEventsPerDay: number;
   macroEventsPerDay: number;
 
+  // ---- bank loans (Bank of Jottonia) ----
+  /** Max total debt as a fraction of net worth (assets − debt). 0.5 → up to 1.5× buying power. */
+  loanMaxLtv: number;
+  /** Interest added to the debt each market day, in basis points. */
+  loanInterestBpsPerDay: number;
+  /** Margin call when assets fall below this multiple of the debt: stocks are sold to repay. */
+  loanMarginCoverage: number;
+
   // ---- offline catch-up ----
   maxCatchUpTicks: number;
 
@@ -99,6 +107,10 @@ export const DEFAULT_CONFIG: EconomyConfig = {
   regimeSwitchPerDay: 0.5,
   companyEventsPerDay: 0.35,
   macroEventsPerDay: 0.6,
+
+  loanMaxLtv: 0.5,
+  loanInterestBpsPerDay: 20,
+  loanMarginCoverage: 1.25,
 
   maxCatchUpTicks: 20_160,
 

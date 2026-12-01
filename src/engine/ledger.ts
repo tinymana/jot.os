@@ -20,6 +20,8 @@ export const SYS = {
   jotazon: 'sys:jotazon',
   /** Pays rent on owned property (money creation, bounded below the resale haircut). */
   tenants: 'sys:tenants',
+  /** Bank of Jottonia: lends and receives repayments (debt is tracked on the citizen as a liability). */
+  bank: 'sys:bank',
   /** Absorbs leftover cash at season close (money destruction). */
   seasonClose: 'sys:season_close',
 } as const;

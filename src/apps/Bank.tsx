@@ -1,5 +1,5 @@
-import { useMemo, type CSSProperties } from 'react';
-import { cashAccount, formatPenn, roundLabel, playerNetWorth, reconcile, type LedgerTx } from '../engine';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { cashAccount, DEFAULT_CONFIG, formatPenn, loanHeadroom, roundLabel, playerNetWorth, reconcile, type LedgerTx } from '../engine';
 import { useGame } from '../os/game';
 import type { AppProps } from '../os/registry';
 import { AppHeader, Money } from '../ui/common';
@@ -56,8 +56,9 @@ export default function Bank(_: AppProps) {
           <div><dt>Liabilities</dt><dd><Money v={nw.liabilities} /></dd></div>
           <div style={{ gridColumn: 'span 2' }}><dt>Total net worth</dt><dd style={{ fontSize: '1.3em', color: 'var(--gold-400)' }}><Money v={nw.total} /></dd></div>
         </dl>
-        <p className="note">Dividends received this season: <strong>{formatPenn(p.dividendsReceived)}</strong>. Fame is a separate score and never counts as money.</p>
+        <p className="note">Dividends received this round: <strong>{formatPenn(p.dividendsReceived)}</strong>. Fame is a separate score and never counts as money.</p>
       </div>
+      <LoanDesk />
       <div className="section">
         <h2 className="section-title">Statement <span className={audit.ok ? 'up' : 'down'} style={{ textTransform: 'none', letterSpacing: 0 }}>{audit.ok ? '✓ Ledger audited & balanced' : '⚠ Ledger audit failed'}</span></h2>
         {[...byDay.entries()].map(([day, list]) => (
@@ -84,6 +85,49 @@ export default function Bank(_: AppProps) {
           Coming after abuse controls are approved. Player-to-player transfers (JotPay) are deliberately disabled. Every Spenn movement is recorded in a double-entry ledger you can audit here.
         </div>
       </div>
+    </div>
+  );
+}
+
+function LoanDesk() {
+  const { state, actions } = useGame();
+  const p = state.player!;
+  const cfg = { ...DEFAULT_CONFIG, ...state.config };
+  const debt = p.debt ?? 0;
+  const headroom = loanHeadroom(state);
+  const cash = playerNetWorth(state).cash;
+  const [amt, setAmt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const minor = /^\d+(\.\d{0,2})?$/.test(amt) ? Math.round(Number(amt) * 100) : 0;
+  const run = async (kind: 'borrow' | 'repay') => {
+    setBusy(true); setMsg(null);
+    const r = await (kind === 'borrow' ? actions.borrow(minor) : actions.repay(minor)).catch((e: Error) => ({ ok: false, error: e.message }));
+    setBusy(false);
+    if (r.ok) { setMsg({ ok: true, text: kind === 'borrow' ? `Borrowed ${formatPenn(minor)}.` : 'Repayment received.' }); setAmt(''); }
+    else setMsg({ ok: false, text: r.error === 'over_limit' ? `You can borrow up to ${formatPenn(headroom)} more.` : r.error === 'insufficient_funds' ? 'Not enough cash.' : r.error === 'invalid_amount' ? 'Enter an amount.' : r.error ?? 'Something went wrong.' });
+  };
+  return (
+    <div className="section">
+      <h2 className="section-title">Loans</h2>
+      <dl className="card kv" style={{ margin: 0 }}>
+        <div><dt>You owe</dt><dd className={debt ? 'down num' : 'num'}>{formatPenn(debt)}</dd></div>
+        <div><dt>You can borrow</dt><dd className="num">{formatPenn(headroom)}</dd></div>
+        <div><dt>Interest</dt><dd>{(cfg.loanInterestBpsPerDay / 100).toFixed(2)}% per market day</dd></div>
+        <div><dt>Margin call below</dt><dd className="num">{debt ? formatPenn(Math.ceil(debt * cfg.loanMarginCoverage)) : '—'} in assets</dd></div>
+      </dl>
+      <label htmlFor="loan-amt" className="sr-only">Amount in Spenn</label>
+      <input id="loan-amt" className="input num" inputMode="decimal" placeholder="Amount (Ꞩ)" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ''))} style={{ marginTop: 10 }} />
+      <div className="btn-row" style={{ marginTop: 8 }}>
+        <button className="btn" disabled={busy || !minor || minor > headroom} onClick={() => run('borrow')}>Borrow</button>
+        <button className="btn secondary" disabled={busy || !minor || !debt || cash <= 0} onClick={() => run('repay')}>Repay</button>
+      </div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+        {headroom > 0 && <button className="btn small secondary" onClick={() => setAmt((headroom / 100).toFixed(2))}>Max borrow</button>}
+        {debt > 0 && <button className="btn small secondary" onClick={() => setAmt((Math.min(debt, cash) / 100).toFixed(2))}>Repay all I can</button>}
+      </div>
+      {msg && <p role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)' }}>{msg.text}</p>}
+      <p className="note">Borrow up to {Math.round(cfg.loanMaxLtv * 100)}% of your net worth. Interest is added to the loan each market day. If your assets fall below {Math.round(cfg.loanMarginCoverage * 100)}% of what you owe, the bank sells your stocks to repay. Loans make wins bigger and losses bigger — and the interest means the average citizen does worse with one. Loans end with the round.</p>
     </div>
   );
 }

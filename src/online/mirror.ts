@@ -34,7 +34,7 @@ export interface Me {
   };
   account?: {
     id: string; seasonId: string; cash: number; fame: number; dividends: number; trades: number;
-    bestNetWorth: number; bestReturn: number; joinedAt: number; audit: { ok: boolean; journal: number; cached: number };
+    bestNetWorth: number; bestReturn: number; joinedAt: number; debt?: number; audit: { ok: boolean; journal: number; cached: number };
   };
   positions?: { ticker: string; qty: number; costBasis: number }[];
   inventory?: InventoryItem[];
@@ -205,6 +205,7 @@ export function applyMe(s: GameState, me: Me): void {
     equityHistory: me.equity ?? [], tutorial: p.tutorial ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(p.settings as object) }, bestNetWorth: Number(a.bestNetWorth), bestReturn: a.bestReturn,
     priceAlerts: (me.alerts ?? []).map((x) => ({ ...x, price: Number(x.price) })),
+    debt: Number(a.debt ?? 0),
   };
   s.ledger = { seq: me.ledger?.length ?? 0, txs: me.ledger ?? [], balances: { [`cash:${a.id}`]: Number(a.cash) } };
   s.notifications = me.notifications ?? [];

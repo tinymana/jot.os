@@ -198,6 +198,8 @@ export interface Player {
   priceAlerts?: PriceAlert[];
   /** Open limit / stop orders (optional for older saves). */
   limitOrders?: LimitOrder[];
+  /** Bank of Jottonia loan balance (a liability; interest accrues daily). */
+  debt?: Minor;
   /** Seasons for which the 24-hour reminder was already sent. */
   remindedSeasons?: string[];
   /** Division tier (0 = Bronze … 4 = Jottonia Elite); persists across rounds. */

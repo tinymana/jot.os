@@ -24,7 +24,7 @@ export function playerNetWorth(state: GameState): NetWorth {
   for (const pos of Object.values(p.positions)) securities += pos.qty * state.market.companies[pos.ticker].price;
   let possessions = 0;
   for (const inv of p.inventory) possessions += resaleValue(inv);
-  const liabilities = 0;
+  const liabilities = p.debt ?? 0;
   return { cash, securities, possessions, liabilities, total: cash + securities + possessions - liabilities };
 }
 

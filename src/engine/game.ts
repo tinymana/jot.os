@@ -120,7 +120,8 @@ function runTick(state: GameState, at: number, opts: { quiet?: boolean } = {}) {
       unlock(state, 'dividend', at);
       if (p.settings.notifyDividends) notify(state, { at, kind: 'dividend', title: 'Dividends received', body: `${formatPenn(total)} from ${parts.join(', ')}`, link: '/app/bank' });
     }
-    if (out.dayRolled) payRent(state, at, out.tick);
+    if (out.dayRolled) { payRent(state, at, out.tick); accrueInterest(state, at); }
+    marginCheck(state, at);
     if (out.tick % state.config.candleTicks === 0) sampleEquity(state, at);
     checkPriceAlerts(state, at);
     checkLimitOrders(state, at);
@@ -209,6 +210,69 @@ export function payRent(state: GameState, at: number, tick: number) {
   if (total <= 0) return;
   postTx(state.ledger, { at, tick, kind: 'rent', memo: 'Jotbnb rent', entries: [{ account: SYS.tenants, amount: -total }, { account: cashAccount(p.id), amount: total }] });
   if (p.settings.notifyDividends) notify(state, { at, kind: 'dividend', title: 'Rent collected', body: `${formatPenn(total)} from your properties`, link: '/app/jotbnb' });
+}
+
+// ------------------------------------------------------------------ Bank of Jottonia loans
+
+const cfgOf = (state: GameState) => ({ ...DEFAULT_CONFIG, ...state.config });
+
+/** How much more the citizen may borrow right now. */
+export function loanHeadroom(state: GameState): Minor {
+  const p = state.player;
+  if (!p) return 0;
+  const nw = playerNetWorth(state).total;
+  return Math.max(0, Math.floor(nw * cfgOf(state).loanMaxLtv) - (p.debt ?? 0));
+}
+
+export function borrow(state: GameState, amount: Minor, now: number): { ok: boolean; error?: 'no_citizen' | 'invalid_amount' | 'over_limit' } {
+  const p = state.player;
+  if (!p) return { ok: false, error: 'no_citizen' };
+  if (!Number.isSafeInteger(amount) || amount < 100) return { ok: false, error: 'invalid_amount' };
+  if (amount > loanHeadroom(state)) return { ok: false, error: 'over_limit' };
+  postTx(state.ledger, { at: now, tick: state.market.tick, kind: 'loan', memo: 'Bank of Jottonia loan', entries: [{ account: SYS.bank, amount: -amount }, { account: cashAccount(p.id), amount }] });
+  p.debt = (p.debt ?? 0) + amount;
+  return { ok: true };
+}
+
+export function repay(state: GameState, amount: Minor, now: number): { ok: boolean; error?: 'no_citizen' | 'invalid_amount' | 'insufficient_funds' } {
+  const p = state.player;
+  if (!p) return { ok: false, error: 'no_citizen' };
+  const debt = p.debt ?? 0;
+  const amt = Math.min(amount, debt);
+  if (!Number.isSafeInteger(amt) || amt <= 0) return { ok: false, error: 'invalid_amount' };
+  if (balanceOf(state.ledger, cashAccount(p.id)) < amt) return { ok: false, error: 'insufficient_funds' };
+  postTx(state.ledger, { at: now, tick: state.market.tick, kind: 'loan', memo: 'Loan repayment', entries: [{ account: cashAccount(p.id), amount: -amt }, { account: SYS.bank, amount: amt }] });
+  p.debt = debt - amt;
+  return { ok: true };
+}
+
+/** Daily: interest is added to the loan balance. */
+export function accrueInterest(state: GameState, at: number) {
+  const p = state.player;
+  if (!p?.debt) return;
+  const interest = Math.ceil((p.debt * cfgOf(state).loanInterestBpsPerDay) / 10_000);
+  p.debt += interest;
+  if (p.settings.notifyDividends) notify(state, { at, kind: 'alert', title: 'Loan interest', body: `${formatPenn(interest)} added to your loan (now ${formatPenn(p.debt, { compact: true })}).`, link: '/app/bank' });
+}
+
+/** Every tick: if assets fall below the coverage multiple of the debt, the bank sells stocks (largest first) and repays. */
+export function marginCheck(state: GameState, at: number) {
+  const p = state.player;
+  if (!p?.debt) return;
+  const cov = cfgOf(state).loanMarginCoverage;
+  const assets = () => { const n = playerNetWorth(state); return n.cash + n.securities + n.possessions; };
+  if (assets() >= cov * p.debt) return;
+  const sold: string[] = [];
+  const positions = Object.values(p.positions).sort((a, b) => b.qty * state.market.companies[b.ticker].price - a.qty * state.market.companies[a.ticker].price);
+  for (const pos of positions) {
+    const r = placeOrder(state, { ticker: pos.ticker, side: 'sell', qty: pos.qty, idempotencyKey: `mc:${pos.ticker}:${state.market.tick}`, expectedTick: state.market.tick }, at);
+    if (r.ok) sold.push(pos.ticker);
+    const cash = balanceOf(state.ledger, cashAccount(p.id));
+    if (cash >= p.debt) break;
+  }
+  const cash = balanceOf(state.ledger, cashAccount(p.id));
+  if (cash > 0) repay(state, Math.min(cash, p.debt), at);
+  notify(state, { at, kind: 'alert', title: 'Margin call', body: `Your assets fell below ${Math.round(cov * 100)}% of your loan. The bank sold ${sold.length ? sold.join(', ') : 'nothing'} and repaid what it could${p.debt ? ` (still owing ${formatPenn(p.debt, { compact: true })})` : ''}.`, link: '/app/bank' });
 }
 
 export const MAX_LIMIT_ORDERS = 20;
@@ -613,7 +677,7 @@ export function rolloverSeason(state: GameState, cutoff: number) {
   state.ledger = createLedger();
   state.rivals = createRivals(state.seed, state.season.id, state.market, state.config);
   if (p) {
-    p.positions = {}; p.executions = []; p.inventory = []; p.fame = 0; p.fameEvents = []; p.limitOrders = [];
+    p.positions = {}; p.executions = []; p.inventory = []; p.fame = 0; p.fameEvents = []; p.limitOrders = []; p.debt = 0;
     p.dividendsReceived = 0; p.tradesCount = 0; p.equityHistory = []; p.seasonJoinedAt = cutoff;
     p.bestNetWorth = state.config.startingCash; p.bestReturn = 0;
     grantStartingCash(state, cutoff);
