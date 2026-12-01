@@ -13,6 +13,9 @@ export type Mode = 'local' | 'online';
 /** Why the mode was switched: open the sign-in form, or jump straight into the offline demo. */
 export type Intent = 'signin' | 'signup' | 'demo';
 
+export interface AuctionLot { id: string; itemId: string; reserve: number; closesAt: number; top: number | null; leader: string | null; leading: boolean | null; bids: number; myBid: number | null }
+export interface AuctionBoard { open: AuctionLot[]; recent: { id: string; itemId: string; status: 'sold' | 'unsold'; price: number | null; winner: string | null; mine: boolean | null }[] }
+
 /** Every state change goes through these. Local mode runs the engine in the browser; online mode calls the server. */
 export interface Actions {
   register(displayName: string, avatar: Avatar): Promise<{ ok: boolean; error?: string }>;
@@ -37,6 +40,9 @@ export interface Actions {
   /** Bank of Jottonia loans. */
   borrow(amount: Minor): Promise<{ ok: boolean; error?: string }>;
   repay(amount: Minor): Promise<{ ok: boolean; error?: string }>;
+  /** Jotheby's (online only). */
+  auctions(): Promise<AuctionBoard | null>;
+  placeBid(lotId: string, amount: Minor): Promise<{ ok: boolean; error?: string; min?: number }>;
   /** Jotter (online only). */
   postRumor(ticker: string, template: number): Promise<{ ok: boolean; error?: string }>;
   jotterFeed(): Promise<{ posts: NewsArticle[]; myToday: number } | null>;
@@ -194,6 +200,8 @@ function LocalProvider({ children, switchMode, intent }: { children: ReactNode; 
     async borrow(amount) { return act((s, t) => borrow(s, amount, t)); },
     async repay(amount) { return act((s, t) => repay(s, amount, t)); },
     async jotterFeed() { return null; },
+    async auctions() { return null; },
+    async placeBid() { return { ok: false, error: 'online_only' }; },
     async createLeague() { return { ok: false, error: 'online_only' }; },
     async joinLeague() { return { ok: false, error: 'online_only' }; },
     async leaveLeague() { return { ok: false, error: 'online_only' }; },
@@ -495,6 +503,14 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
     },
     async jotterFeed() {
       return rpc<{ posts: NewsArticle[]; myToday: number }>('jotos_jotter_feed');
+    },
+    async auctions() {
+      return rpc<AuctionBoard>('jotos_auctions');
+    },
+    async placeBid(lotId, amount) {
+      const r = await rpc<{ ok: boolean; error?: string; min?: number }>('jotos_place_bid', { p_lot: lotId, p_amount: amount });
+      if (r.ok) refreshMe().catch(() => {});
+      return r;
     },
     async createLeague(name) {
       const r = await rpc<{ ok: boolean; error?: string; league?: League }>('jotos_create_league', { p_name: name });

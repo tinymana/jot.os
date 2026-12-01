@@ -35,7 +35,7 @@ export const APPS: AppDef[] = [
   { id: 'richlist', statusBg: '#2a1f08', name: 'Rich List', icon: 'trophy', tile: 'linear-gradient(145deg,#f6e0a0,#b98d34)', tileInk: '#2b1d03', permissions: ['leaderboard:read'], availability: 'mvp', component: lazy(() => import('../apps/RichList')) },
   { id: 'settings', statusBg: '#0d0f16', name: 'Citizen ID', icon: 'id', tile: 'linear-gradient(145deg,#8e96a8,#4b5266)', permissions: ['profile:write'], availability: 'mvp', component: lazy(() => import('../apps/Settings')) },
   // ---- later (locked; not implemented before MVP approval)
-  { id: 'jothebys', name: "Jotheby's", icon: 'crown', tile: 'linear-gradient(145deg,#5b1f2a,#2b0d14)', permissions: [], availability: 'later', teaser: 'Auctions of rare collectibles, with escrow and anti-collusion safeguards.' },
+  { id: 'jothebys', statusBg: '#2b0d14', name: "Jotheby's", icon: 'crown', tile: 'linear-gradient(145deg,#5b1f2a,#2b0d14)', permissions: ['store:buy'], availability: 'mvp', component: lazy(() => import('../apps/Jothebys')) },
   { id: 'motors', statusBg: '#140a0a', name: 'Jot Motors', icon: 'car', tile: 'linear-gradient(145deg,#c0392b,#5e130c)', permissions: ['store:buy'], availability: 'mvp', component: lazy(() => import('../apps/Motors')) },
   { id: 'jotbnb', statusBg: '#160b10', name: 'Jotbnb', icon: 'home', tile: 'linear-gradient(145deg,#ff6f91,#b3314f)', permissions: ['store:buy'], availability: 'mvp', component: lazy(() => import('../apps/Jotbnb')) },
   { id: 'marina', statusBg: '#06121a', name: 'Marina', icon: 'ship', tile: 'linear-gradient(145deg,#4fc3e0,#145a7a)', permissions: ['store:buy'], availability: 'mvp', component: lazy(() => import('../apps/Marina')) },

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.0] — 2026-12-01 — Jotheby's
+### Added
+- **Jotheby's auctions** (online): 16 one-of-a-kind lots (catalogue 56 → 72), three on the block at a time, staggered ~8 h apart, each running 24 h; affordable lots first, grander as the round goes on. Bids must beat the last by 5%; a bid in the final five minutes extends the sale; the highest bidder who can still pay at the hammer wins; outbid notifications. Lots give big fame but resell for 50% (trophies, not investments). Never sold in stores.
+- Server: `auction_lots`, `auction_bids`, `jotos_place_bid`, `jotos_auctions`, per-tick settlement and scheduling.
+
 ## [0.13.0] — 2026-12-01 — Bank loans
 ### Added
 - **Bank of Jottonia loans:** borrow up to 50% of your net worth (up to 1.5× buying power), 0.20% interest added each market day, margin call (stocks sold, loan repaid) if assets fall below 125% of the debt. Net worth everywhere subtracts the loan; loans end with the round. Loan desk in the Bank app.
