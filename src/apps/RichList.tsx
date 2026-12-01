@@ -6,6 +6,7 @@ import type { AppProps } from '../os/registry';
 import { Avatar } from '../ui/Avatar';
 import { AppHeader, Segmented } from '../ui/common';
 import { Icon } from '../ui/Icons';
+import { badgeUrl, Medal, trophyKey } from '../ui/Badge';
 
 const theme = {
   '--app-bg': 'linear-gradient(180deg,#2a1f08,#0b0904 45%)', '--app-accent': '#ecc976', '--app-muted': '#b5a27a',
@@ -190,7 +191,7 @@ function CitizenProfile({ id }: { id: string }) {
         <h2 className="section-title">Hall of Fame</h2>
         {p.allTime && <p style={{ margin: '0 0 8px' }}>All-Time: <strong className={`num ${p.allTime.total >= 0 ? 'up' : 'down'}`}>{formatPenn(p.allTime.total, { sign: true, compact: true })}</strong> <span className="note">over {p.allTime.rounds} finished {p.allTime.rounds === 1 ? 'round' : 'rounds'} + this one</span></p>}
         {trophies.length === 0 ? <div className="note">No trophies yet.</div> : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{trophies.map(([t, n]) => <span key={t} className="pill confirmed">🏆 {t}{n > 1 ? ` ×${n}` : ''}</span>)}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{trophies.map(([t, n]) => <span key={t} className="pill confirmed" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Medal k={trophyKey(t)} size={20} />{t}{n > 1 ? ` ×${n}` : ''}</span>)}</div>
         )}
         {!p.isDemo && <p className="note">{p.achievements} achievements · titles: {p.titles.join(', ') || 'Citizen'}</p>}
       </div>
@@ -330,8 +331,10 @@ function Records() {
         {ACHIEVEMENTS.map((a) => {
           const at = p.achievements[a.id];
           return (
-            <li key={a.id} className="row" style={{ cursor: 'default', opacity: at ? 1 : 0.45 }}>
-              <span style={{ width: 36, height: 36, borderRadius: 18, display: 'grid', placeItems: 'center', background: at ? 'var(--gold-grad)' : 'var(--app-card)', color: at ? '#1a1306' : 'inherit' }}><Icon name={at ? a.icon : 'lock'} size={18} /></span>
+            <li key={a.id} className="row" style={{ cursor: 'default', opacity: at ? 1 : 0.6 }}>
+              {badgeUrl(`ach-${a.id}`)
+                ? <Medal k={`ach-${a.id}`} size={44} dim={!at} />
+                : <span style={{ width: 36, height: 36, borderRadius: 18, display: 'grid', placeItems: 'center', background: at ? 'var(--gold-grad)' : 'var(--app-card)', color: at ? '#1a1306' : 'inherit' }}><Icon name={at ? a.icon : 'lock'} size={18} /></span>}
               <span className="grow"><span className="t1" style={{ display: 'block' }}>{a.name}</span><span className="t2" style={{ display: 'block' }}>{a.description}{a.title ? ` · Title: ${a.title}` : ''}</span></span>
               {at && <span className="note">{new Date(at).toLocaleDateString()}</span>}
             </li>
@@ -412,7 +415,7 @@ function Archive() {
           <div style={{ display: 'flex', justifyContent: 'space-between' }}><strong>{roundLabel(a)} round</strong><span>#{a.rankNetWorth} of {a.fieldSize}</span></div>
           <div className="num" style={{ fontSize: '1.3em', fontWeight: 800, color: 'var(--gold-400)' }}>{formatPenn(a.finalNetWorth)}</div>
           <div className="note">{formatPct(a.returnPct)} · ★ {a.fame} fame · {a.trades} trade{a.trades === 1 ? '' : 's'}</div>
-          {a.trophies.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>{a.trophies.map((t) => <span key={t} className="pill gold">🏆 {t}</span>)}</div>}
+          {a.trophies.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>{a.trophies.map((t) => <span key={t} className="pill gold" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Medal k={trophyKey(t)} size={20} />{t}</span>)}</div>}
           {a.possessions.length > 0 && <div className="note">Collection: {a.possessions.map((x) => x.name).join(', ')}</div>}
           {a.topHoldings.length > 0 && <div className="note">Top holdings: {a.topHoldings.map((h) => `${h.ticker} (${formatPenn(h.value, { compact: true })})`).join(', ')}</div>}
         </div>

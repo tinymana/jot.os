@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CATALOG_BY_ID, formatPct, formatPenn, roundLabel, type ArchivedSeason, type SeasonAwards } from '../engine';
 import { Icon, PennEmblem } from '../ui/Icons';
+import { badgeUrl, Medal, trophyKey } from '../ui/Badge';
 import { prefs, useGame } from './game';
 import { useNav } from './nav';
 
@@ -40,7 +41,7 @@ export function SeasonRecap() {
 
         {(latest.trophies.length > 0 || mine.length > 0) && (
           <div className="recap-trophies">
-            {[...new Set([...latest.trophies, ...mine.map((m) => m.title)])].map((t) => <span key={t} className="pill gold"><Icon name="trophy" size={14} /> {t}</span>)}
+            {[...new Set([...latest.trophies, ...mine.map((m) => m.title)])].map((t) => <span key={t} className="pill gold" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{badgeUrl(trophyKey(t)) ? <Medal k={trophyKey(t)} size={22} /> : <Icon name="trophy" size={14} />} {t}</span>)}
           </div>
         )}
 
