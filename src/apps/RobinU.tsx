@@ -110,6 +110,8 @@ function Portfolio() {
         <ul className="rh-list">{positions.map((pos) => <StockRow key={pos.ticker} ticker={pos.ticker} sub={`${pos.qty.toLocaleString()} ${pos.qty === 1 ? 'share' : 'shares'}`} />)}</ul>
       )}
 
+      <OpenOrders />
+
       <h2 className="rh-h2">Watchlist</h2>
       {p.watchlist.length === 0 ? <div className="note" style={{ padding: '0 20px' }}>Tap ☆ on any stock to follow it here.</div> : (
         <ul className="rh-list">{p.watchlist.map((t) => <StockRow key={t} ticker={t} />)}</ul>
@@ -396,6 +398,8 @@ function StockDetail({ ticker }: { ticker: string }) {
         </>
       )}
 
+      <OpenOrders ticker={ticker} />
+
       <h2 className="rh-h2">About</h2>
       <div style={{ padding: '0 20px' }}>
         <p style={{ margin: '0 0 6px', lineHeight: 1.5 }}>
@@ -465,6 +469,30 @@ function StockDetail({ ticker }: { ticker: string }) {
   );
 }
 
+function OpenOrders({ ticker }: { ticker?: string }) {
+  const { state, actions } = useGame();
+  const nav = useNav();
+  const orders = (state.player?.limitOrders ?? []).filter((o) => !ticker || o.ticker === ticker);
+  if (!orders.length) return null;
+  return (
+    <>
+      <h2 className="rh-h2">{ticker ? 'Your orders' : 'Open orders'}</h2>
+      <ul className="rh-list">{orders.map((o) => {
+        const label = o.kind === 'stop' ? `Stop loss · sell ${o.qty.toLocaleString()} at ${formatPenn(o.price)}` : `Limit ${o.side} ${o.qty.toLocaleString()} at ${formatPenn(o.price)}`;
+        return (
+          <li key={o.id} className="rh-row" style={{ cursor: 'default' }}>
+            <span className="grow" style={{ minWidth: 0 }}>
+              {!ticker ? <button className="rh-link" onClick={() => nav.go(`/app/robinu/stock/${o.ticker}`)}>{o.ticker}</button> : null}
+              <span className="t2" style={{ display: 'block' }}>{label}</span>
+            </span>
+            <button className="rh-cta ghost" style={{ width: 'auto', padding: '7px 14px', fontSize: '0.85em' }} onClick={() => actions.cancelLimitOrder(o.id)} aria-label={`Cancel ${label} for ${o.ticker}`}>Cancel</button>
+          </li>
+        );
+      })}</ul>
+    </>
+  );
+}
+
 const formatCount = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n.toLocaleString();
 
 /** Full-screen order ticket: edit → review → swipe up to submit → filled. */
@@ -474,6 +502,9 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
   const [side] = useState<Side>(initialSide);
   const [step, setStep] = useState<'edit' | 'review'>('edit');
   const [qtyText, setQtyText] = useState('');
+  const [otype, setOtype] = useState<'market' | 'limit' | 'stop'>('market');
+  const [priceText, setPriceText] = useState('');
+  const [placed, setPlaced] = useState<string | null>(null);
   const [done, setDone] = useState<Execution | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [key] = useState(() => idemKey('order'));
@@ -483,7 +514,13 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
   const owned = state.player!.positions[ticker]?.qty ?? 0;
   const cash = playerNetWorth(state).cash;
   const verb = side === 'buy' ? 'Buy' : 'Sell';
-  const errs = qty ? pv.errors : ['invalid_quantity' as const];
+  const limitPrice = /^\d+(\.\d{0,2})?$/.test(priceText) ? Math.round(Number(priceText) * 100) : 0;
+  const standing = otype !== 'market';
+  const errs = !qty ? ['invalid_quantity' as const] : standing ? (limitPrice > 0 ? [] : ['invalid_quantity' as const]) : pv.errors;
+  const LIMIT_ERR: Record<string, string> = {
+    too_many: 'You can have up to 20 open orders.', no_shares: 'You need to own this stock to place a sell order.', invalid_price: 'Enter a price above zero.',
+    stop_buy: 'Stop orders can only sell.', invalid_quantity: 'Check the number of shares.', unknown_ticker: 'That company is not listed.',
+  };
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -497,6 +534,14 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
     if (busy) return;
     setError(null);
     setBusy(true);
+    if (standing) {
+      try {
+        const r = await actions.addLimitOrder({ ticker, side, kind: otype === 'stop' ? 'stop' : 'limit', qty, price: limitPrice });
+        if (r.ok) setPlaced(otype === 'stop' ? `Stop-loss set: sell ${qty.toLocaleString()} ${ticker} if the price falls to ${formatPenn(limitPrice)}.` : `Limit order placed: ${side} ${qty.toLocaleString()} ${ticker} at ${formatPenn(limitPrice)} or ${side === 'buy' ? 'lower' : 'higher'}.`);
+        else { setError(LIMIT_ERR[r.error ?? ''] ?? r.error ?? 'Could not place the order.'); setStep('edit'); }
+      } catch (e) { setError(`Couldn't reach Robin U: ${(e as Error).message}.`); } finally { setBusy(false); }
+      return;
+    }
     try {
       const r = await actions.placeOrder({ ticker, side, qty, idempotencyKey: key, expectedTick: pv.quote.tick });
       if (r.ok) setDone(r.execution);
@@ -508,7 +553,17 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
 
   return (
     <div className="rh-order" role="dialog" aria-modal="true" aria-label={done ? 'Order filled' : `${verb} ${ticker}`} ref={dlg} style={{ ...robinTheme, ...tone(side === 'buy') }}>
-      {done ? (
+      {placed ? (
+        <div className="rh-order-body" style={{ display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0 24px' }}>
+          <div>
+            <div className="rh-check" aria-hidden="true"><Icon name="check" size={40} weight={3} /></div>
+            <h2 style={{ margin: '18px 0 6px', fontSize: '1.6em' }}>Order placed</h2>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>{placed}</p>
+            <p className="note">Good until the round ends. Robin U checks it every market tick; cancel any time from the stock page.</p>
+          </div>
+          <div style={{ alignSelf: 'end', width: '100%' }}><button className="rh-cta" data-autofocus onClick={onClose}>Done</button></div>
+        </div>
+      ) : done ? (
         <div className="rh-order-body" style={{ display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0 24px' }}>
           <div>
             <div className="rh-check" aria-hidden="true"><Icon name="check" size={40} weight={3} /></div>
@@ -527,7 +582,25 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
           </div>
           <div className="rh-order-body">
             <h2 className="rh-order-title">{verb} {ticker}</h2>
-            <div className="rh-field"><span>Order type</span><span className="rh-muted-strong">Market order</span></div>
+            <div className="rh-field">
+              <label htmlFor="otype">Order type</label>
+              {step === 'edit' ? (
+                <select id="otype" className="rh-select" value={otype} onChange={(e) => setOtype(e.target.value as typeof otype)}>
+                  <option value="market">Market order</option>
+                  <option value="limit">Limit order</option>
+                  {side === 'sell' && <option value="stop">Stop loss</option>}
+                </select>
+              ) : <span className="rh-muted-strong">{otype === 'market' ? 'Market order' : otype === 'limit' ? 'Limit order' : 'Stop loss'}</span>}
+            </div>
+            {standing && (
+              <div className="rh-field">
+                <label htmlFor="lprice">{otype === 'stop' ? 'Stop price' : 'Limit price'}</label>
+                {step === 'edit'
+                  ? <input id="lprice" className="rh-qty num" inputMode="decimal" placeholder={(pv.quote.mid / 100).toFixed(2)} autoComplete="off" value={priceText}
+                    onChange={(e) => setPriceText(e.target.value.replace(/[^\d.]/g, '').slice(0, 12))} />
+                  : <span className="rh-qty num" style={{ width: 'auto' }}>{formatPenn(limitPrice)}</span>}
+              </div>
+            )}
             <div className="rh-field">
               <label htmlFor="qty">Shares</label>
               {step === 'edit'
@@ -543,21 +616,25 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
                 <button onClick={() => setQtyText(String(side === 'buy' ? pv.maxAffordable : owned))} disabled={(side === 'buy' ? pv.maxAffordable : owned) < 1}>Max</button>
               </div>
             )}
-            <div className="rh-field total"><span>{side === 'buy' ? 'Estimated cost' : 'Estimated credit'}</span><span className="num">{qty ? formatPenn(Math.abs(pv.net)) : formatPenn(0)}</span></div>
+            <div className="rh-field total"><span>{side === 'buy' ? 'Estimated cost' : 'Estimated credit'}</span><span className="num">{!qty ? formatPenn(0) : standing && limitPrice ? `≈ ${formatPenn(limitPrice * qty)}` : formatPenn(Math.abs(pv.net))}</span></div>
             {step === 'review' && (
               <div style={{ padding: '14px 20px' }}>
                 <p style={{ margin: '0 0 10px', lineHeight: 1.5 }}>
-                  You are placing a market order to {side} {qty.toLocaleString()} {qty === 1 ? 'share' : 'shares'} of {ticker}. It fills at the dealer&rsquo;s price on market tick #{pv.quote.tick}; if the market ticks first you&rsquo;ll be asked to review the new price.
+                  {otype === 'market'
+                    ? <>You are placing a market order to {side} {qty.toLocaleString()} {qty === 1 ? 'share' : 'shares'} of {ticker}. It fills at the dealer&rsquo;s price on market tick #{pv.quote.tick}; if the market ticks first you&rsquo;ll be asked to review the new price.</>
+                    : otype === 'limit'
+                      ? <>Robin U will {side} {qty.toLocaleString()} {ticker} when it can fill at {formatPenn(limitPrice)} or {side === 'buy' ? 'less' : 'more'} per share (spread, slippage and the fee included in the fill price check). Good until the round ends. {side === 'buy' ? 'Cash isn’t reserved: if you can’t afford it when it triggers, it’s cancelled.' : ''}</>
+                      : <>If the bid falls to {formatPenn(limitPrice)} or lower, Robin U sells {qty.toLocaleString()} {ticker} at the market price — which can be lower than your stop in a fast fall. Good until the round ends.</>}
                 </p>
-                <dl className="rh-stats one" style={{ padding: 0 }}>
+                {!standing && <dl className="rh-stats one" style={{ padding: 0 }}>
                   <div><dt>Bid / ask</dt><dd className="num">{formatPenn(pv.quote.bid)} / {formatPenn(pv.quote.ask)}</dd></div>
                   <div><dt>Est. price per share</dt><dd className="num">{formatPenn(pv.price)}</dd></div>
                   <div><dt>Size slippage</dt><dd className="num">{pv.slippageBps.toFixed(1)} bps</dd></div>
                   <div><dt>Fee</dt><dd className="num">{formatPenn(pv.fee)}</dd></div>
-                </dl>
+                </dl>}
               </div>
             )}
-            {qty > 0 && (pv.errors.length > 0 || error) && (
+            {qty > 0 && ((!standing && pv.errors.length > 0) || error) && (
               <div role="alert" className="note" style={{ color: RH_DOWN, padding: '10px 20px' }}>{error ?? ORDER_ERROR_TEXT[pv.errors[0]]}</div>
             )}
           </div>
@@ -569,7 +646,7 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
                 </div>
                 <button className="rh-cta" onClick={() => setStep('review')} disabled={errs.length > 0}>Review order</button>
               </>
-            ) : <SwipeToSubmit busy={busy} disabled={pv.errors.length > 0} onSubmit={submit} />}
+            ) : <SwipeToSubmit busy={busy} disabled={!standing && pv.errors.length > 0} onSubmit={submit} />}
           </div>
         </>
       )}

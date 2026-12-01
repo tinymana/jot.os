@@ -1,10 +1,10 @@
 import { JOT12 } from '../engine/companies';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  addPriceAlert, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, localDivision, localProfile, markArticleRead, placeOrder,
+  addPriceAlert, addLimitOrder, cancelLimitOrder, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, localDivision, localProfile, markArticleRead, placeOrder,
   purchaseItem, registerCitizen, resellItem, sanitizeName, serialize, toggleEquip, toggleWatch,
   type AllTimeRow, type Avatar, type GameState, type InventoryItem, type League, type LeaderRow, type SeasonAwards, type Minor, type OrderRequest, type OrderResult,
-  type PlayerSettings, type StoreResult, type Division, type PublicProfile, CATALOG_BY_ID,
+  type PlayerSettings, type StoreResult, type Division, type LimitOrder, type PublicProfile, CATALOG_BY_ID,
 } from '../engine';
 import { rpc, supabase } from '../online/client';
 import { applyAllTime, applyAwards, applyDivision, applyHistory, applyLeaderboard, applyLeagues, applyMarket, applyMe, emptyMirror, type History, type Me, type MarketSnap } from '../online/mirror';
@@ -28,6 +28,8 @@ export interface Actions {
   markNotificationsRead(): Promise<void>;
   addAlert(ticker: string, op: 'above' | 'below', price: Minor): Promise<{ ok: boolean; error?: string }>;
   removeAlert(id: string): Promise<void>;
+  addLimitOrder(o: { ticker: string; side: 'buy' | 'sell'; kind: 'limit' | 'stop'; qty: number; price: Minor }): Promise<{ ok: boolean; error?: string }>;
+  cancelLimitOrder(id: string): Promise<void>;
   /** Friend leagues are online-only. */
   createLeague(name: string): Promise<{ ok: boolean; error?: string; league?: League }>;
   joinLeague(code: string): Promise<{ ok: boolean; error?: string; league?: League }>;
@@ -173,6 +175,8 @@ function LocalProvider({ children, switchMode, intent }: { children: ReactNode; 
     async markNotificationsRead() { act((s) => s.notifications.forEach((n) => { n.read = true; })); },
     async addAlert(ticker, op, price) { return act((s, t) => addPriceAlert(s, ticker, op, price, t)); },
     async removeAlert(id) { act((s) => removePriceAlert(s, id)); },
+    async addLimitOrder(o) { return act((s, t) => addLimitOrder(s, o, t)); },
+    async cancelLimitOrder(id) { act((s) => cancelLimitOrder(s, id)); },
     async createLeague() { return { ok: false, error: 'online_only' }; },
     async joinLeague() { return { ok: false, error: 'online_only' }; },
     async leaveLeague() { return { ok: false, error: 'online_only' }; },
@@ -276,9 +280,10 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
   }, [bump, trackedList, ensureHistory]);
 
   const refreshMe = useCallback(async () => {
-    const me = await rpc<Me>('jotos_me');
+    const [me, orders] = await Promise.all([rpc<Me>('jotos_me'), rpc<LimitOrder[]>('jotos_my_orders').catch(() => null)]);
     setProfileMissing(me.signedIn && !me.profile);
     applyMe(ref.current, me);
+    if (ref.current.player && orders) ref.current.player.limitOrders = orders.map((o) => ({ ...o, qty: Number(o.qty), price: Number(o.price) }));
     bump();
   }, [bump]);
 
@@ -421,6 +426,16 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
       const p = ref.current.player;
       if (p?.priceAlerts) { p.priceAlerts = p.priceAlerts.filter((a) => a.id !== id); bump(); }
       await rpc('jotos_remove_alert', { p_id: id });
+    },
+    async addLimitOrder(o) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_add_limit_order', { p_ticker: o.ticker, p_side: o.side, p_kind: o.kind, p_qty: o.qty, p_price: o.price });
+      if (r.ok) await refreshMe();
+      return r;
+    },
+    async cancelLimitOrder(id) {
+      const p = ref.current.player;
+      if (p?.limitOrders) { p.limitOrders = p.limitOrders.filter((x) => x.id !== id); bump(); }
+      await rpc('jotos_cancel_limit_order', { p_id: id });
     },
     async createLeague(name) {
       const r = await rpc<{ ok: boolean; error?: string; league?: League }>('jotos_create_league', { p_name: name });

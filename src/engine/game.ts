@@ -2,16 +2,16 @@ import { ACHIEVEMENT_BY_ID } from './achievements';
 import { CATALOG_BY_ID } from './catalog';
 import { COMPANY_BY_TICKER } from './companies';
 import { DEFAULT_CONFIG, type EconomyConfig } from './config';
-import { placeMarketOrder, type OrderRequest, type OrderResult } from './execution';
+import { placeMarketOrder, previewOrder, type OrderRequest, type OrderResult } from './execution';
 import { nextId } from './ids';
 import { balanceOf, cashAccount, createLedger, postTx, SYS } from './ledger';
-import { createMarket, ensureCompanies, stepMarket } from './market';
+import { createMarket, ensureCompanies, getQuote, stepMarket } from './market';
 import { formatPenn, type Minor } from './money';
 import { articleFor } from './news';
 import { createRivals, rebalanceRivals } from './rivals';
 import { roundLabel, seasonFor } from './season';
 import { buyItem, sellItem, type StoreResult } from './store';
-import type { AllTimeRow, AppNotification, ArchivedSeason, Avatar, Award, AwardId, Division, GameState, InventoryItem, LeaderRow, NewsArticle, Player, PlayerSettings, PublicProfile } from './types';
+import type { AllTimeRow, AppNotification, ArchivedSeason, Avatar, Award, AwardId, Division, GameState, InventoryItem, LeaderRow, LimitOrder, NewsArticle, Player, PlayerSettings, PublicProfile } from './types';
 import { divisionName, divisionOutcome, divisionZones, rankAlert } from './divisions';
 export type { LeaderRow } from './types';
 import { playerNetWorth, rivalNetWorth } from './valuation';
@@ -122,6 +122,7 @@ function runTick(state: GameState, at: number, opts: { quiet?: boolean } = {}) {
     }
     if (out.tick % state.config.candleTicks === 0) sampleEquity(state, at);
     checkPriceAlerts(state, at);
+    checkLimitOrders(state, at);
     seasonReminder(state, at);
     roundAnnouncements(state, at);
     if (!opts.quiet && out.tick % state.config.candleTicks === 0) rankAlerts(state, at);
@@ -193,6 +194,64 @@ export function addPriceAlert(state: GameState, ticker: string, op: 'above' | 'b
   if (p.priceAlerts.length >= MAX_PRICE_ALERTS) return { ok: false, error: 'too_many' };
   p.priceAlerts.push({ id: nextId(state, 'al'), ticker, op, price, createdAt: now });
   return { ok: true };
+}
+
+export const MAX_LIMIT_ORDERS = 20;
+
+export type LimitOrderError = 'no_citizen' | 'unknown_ticker' | 'invalid_price' | 'invalid_quantity' | 'too_many' | 'stop_buy' | 'no_shares';
+
+export function addLimitOrder(state: GameState, o: Omit<LimitOrder, 'id' | 'createdAt'>, now: number): { ok: boolean; error?: LimitOrderError; order?: LimitOrder } {
+  const p = state.player;
+  if (!p) return { ok: false, error: 'no_citizen' };
+  if (!state.market.companies[o.ticker] || !COMPANY_BY_TICKER[o.ticker]) return { ok: false, error: 'unknown_ticker' };
+  if (!Number.isSafeInteger(o.price) || o.price <= 0) return { ok: false, error: 'invalid_price' };
+  if (!Number.isSafeInteger(o.qty) || o.qty < 1 || o.qty > state.config.maxSharesPerOrder) return { ok: false, error: 'invalid_quantity' };
+  if (o.kind === 'stop' && o.side !== 'sell') return { ok: false, error: 'stop_buy' };
+  if (o.side === 'sell' && !p.positions[o.ticker]) return { ok: false, error: 'no_shares' };
+  p.limitOrders ??= [];
+  if (p.limitOrders.length >= MAX_LIMIT_ORDERS) return { ok: false, error: 'too_many' };
+  const order: LimitOrder = { id: nextId(state, 'lo'), ticker: o.ticker, side: o.side, kind: o.kind, qty: o.qty, price: o.price, createdAt: now };
+  p.limitOrders.push(order);
+  return { ok: true, order };
+}
+
+export function cancelLimitOrder(state: GameState, id: string) {
+  const p = state.player;
+  if (p?.limitOrders) p.limitOrders = p.limitOrders.filter((o) => o.id !== id);
+}
+
+/** Has this standing order's trigger been reached at the current quote? */
+export function limitTriggered(o: LimitOrder, q: { bid: Minor; ask: Minor }): boolean {
+  if (o.kind === 'stop') return q.bid <= o.price;
+  return o.side === 'buy' ? q.ask <= o.price : q.bid >= o.price;
+}
+
+const UNFILLABLE: Record<string, string> = {
+  insufficient_funds: 'not enough buying power', insufficient_shares: 'you no longer hold enough shares',
+  too_large: 'the order is too large for the market', proceeds_below_fee: 'the sale would not cover the fee', invalid_quantity: 'the quantity is invalid',
+};
+
+/** Evaluate standing orders after each tick. Fills go through the normal execution engine; a limit never fills worse than its price. */
+export function checkLimitOrders(state: GameState, at: number) {
+  const p = state.player;
+  if (!p?.limitOrders?.length) return;
+  const keep: LimitOrder[] = [];
+  for (const o of p.limitOrders) {
+    const q = getQuote(state.market, o.ticker);
+    if (q.halted || !limitTriggered(o, q)) { keep.push(o); continue; }
+    if (o.kind === 'limit') {
+      const pv = previewOrder(state, { ticker: o.ticker, side: o.side, qty: o.qty });
+      if (pv && (o.side === 'buy' ? pv.price > o.price : pv.price < o.price)) { keep.push(o); continue; } // slippage would breach the limit: wait
+    }
+    const r = placeOrder(state, { ticker: o.ticker, side: o.side, qty: o.qty, idempotencyKey: `lo:${o.id}`, expectedTick: state.market.tick }, at);
+    if (r.ok) continue;
+    if (r.error in UNFILLABLE) {
+      notify(state, { at, kind: 'alert', title: `${o.kind === 'stop' ? 'Stop' : 'Limit'} order cancelled: ${o.ticker}`, body: `It triggered, but ${UNFILLABLE[r.error]}.`, link: `/app/robinu/stock/${o.ticker}` });
+      continue;
+    }
+    keep.push(o);
+  }
+  p.limitOrders = keep;
 }
 
 export function removePriceAlert(state: GameState, id: string) {
@@ -539,7 +598,7 @@ export function rolloverSeason(state: GameState, cutoff: number) {
   state.ledger = createLedger();
   state.rivals = createRivals(state.seed, state.season.id, state.market, state.config);
   if (p) {
-    p.positions = {}; p.executions = []; p.inventory = []; p.fame = 0; p.fameEvents = [];
+    p.positions = {}; p.executions = []; p.inventory = []; p.fame = 0; p.fameEvents = []; p.limitOrders = [];
     p.dividendsReceived = 0; p.tradesCount = 0; p.equityHistory = []; p.seasonJoinedAt = cutoff;
     p.bestNetWorth = state.config.startingCash; p.bestReturn = 0;
     grantStartingCash(state, cutoff);

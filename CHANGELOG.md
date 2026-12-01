@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.0] — 2026-12-01 — Limit orders
+### Added
+- **Limit and stop-loss orders** in Robin U: buy at or below a price, sell at or above, or a stop-loss that sells if the price falls to your level. Good until the round ends, up to 20 open, checked every market tick through the normal execution engine; a limit never fills worse than its price. Orders that trigger but can't fill (cash, shares, size) are cancelled with a notification. Open orders listed on the portfolio and stock pages with Cancel.
+- Server: `jotos.limit_orders`, `jotos_add_limit_order`, `jotos_cancel_limit_order`, `jotos_my_orders`, per-tick `check_limit_orders` (reuses the place-order logic via `jotos.execute_order`).
+
 ## [0.8.0] — 2026-12-01 — Passcode sign-in, divisions (server), reliability
 ### Added
 - **Sign in with email + a 6-digit passcode** on a phone-style keypad. No more emailed links. Guests can keep their citizen by adding an email and passcode; signed-in citizens can change their passcode in Citizen ID.

@@ -148,6 +148,9 @@ export interface FameEvent { at: number; delta: number; reason: string }
 
 export interface Avatar { glyph: string; color: string }
 
+/** Standing order: 'limit' buys at/below or sells at/above `price`; 'stop' sells when the bid falls to `price`. Good until the round ends. */
+export interface LimitOrder { id: string; ticker: string; side: 'buy' | 'sell'; kind: 'limit' | 'stop'; qty: number; price: Minor; createdAt: number }
+
 export interface PriceAlert { id: string; ticker: string; op: 'above' | 'below'; price: Minor; createdAt: number }
 
 export interface PlayerSettings {
@@ -193,6 +196,8 @@ export interface Player {
   bestReturn: number;
   /** One-shot price alerts (optional for saves from before Phase 3). */
   priceAlerts?: PriceAlert[];
+  /** Open limit / stop orders (optional for older saves). */
+  limitOrders?: LimitOrder[];
   /** Seasons for which the 24-hour reminder was already sent. */
   remindedSeasons?: string[];
   /** Division tier (0 = Bronze … 4 = Jottonia Elite); persists across rounds. */

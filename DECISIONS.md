@@ -24,6 +24,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | A-016 | **Fame resets each round** with the possessions that grant it (supersedes P-007's open question). Trophies, titles, achievements and Hall of Fame records persist. Matches the original game as remembered by the creative director. | Creative director, 2026-11-30 |
 | A-017 | Custom domain **spenn.now** for the website and game (GitHub Pages via `public/CNAME`; DNS A records → GitHub Pages, `www` CNAME → tinymana.github.io). | Creative director, 2026-11-30 |
 | A-018 | **Email + 6-digit passcode sign-in** replaces magic links ("this email thing is too much"). Phone-style passcode keypad; no emails are sent (Supabase "Confirm email" off). Guests keep their citizen by adding email + passcode. Forgotten passcodes are reset by the owner during the beta. A 6-digit code is weak protection, acceptable only because Spenn is fictional; Supabase rate-limits sign-in attempts. | Creative director, 2026-12-01 |
+| A-019 | **Limit and stop-loss orders** approved as the next feature alongside player companies: good-til-round-end, ≤20 open, no cash reservation (cancel if unaffordable at trigger), limits never fill worse than their price, stops sell at market. | Creative director, 2026-12-01 |
 
 ## Proposed (in use as reversible defaults — please approve, amend or reject)
 | ID | Decision | Default | Rationale / alternatives |
@@ -31,7 +32,7 @@ Never silently change an approved rule; add a new entry that supersedes it.
 | P-001 | Starting capital | **P1,000,000** per season | From brief. Alternative: P100k for more "rags to riches". |
 | P-002 | Season cutoff | **Sunday 00:00 America/Los_Angeles**, UTC storage, DST-aware | From brief. Must be confirmed before production. |
 | P-003 | Tick cadence | **60 s** production; demo offers 10 s / 2 s | Load-test before locking. 1 market day = 1,440 ticks. |
-| P-004 | Execution | Market orders only, long-only, cash-backed; spread 8+400σ bps; slippage 500 bps per 1× depth; fee 0.10% (min P1); max 25% of depth | Limit orders, shorts, leverage deferred until economy approval. |
+| P-004 | Execution | Market orders + limit/stop orders (A-019), long-only, cash-backed; spread 8+400σ bps; slippage 500 bps per 1× depth; fee 0.10% (min P1); max 25% of depth | Limit orders, shorts, leverage deferred until economy approval. |
 | P-005 | Order-pressure impact | 3% per 1× depth, capped 3%/tick, decays with X | Kept below slippage so self-pumping always loses. |
 | P-006 | Price bounds | ±8%/tick clamp; 15%/15-tick circuit breaker → 5-tick halt | |
 | P-007 | Fame formula (reset approved — A-016) | Fame = Σ fame of owned items; duplicates ×0.5ⁿ; resale removes that copy's fame; fame resets weekly | Alternative: fame persists partially (would need care to avoid carried advantage). |

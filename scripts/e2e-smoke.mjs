@@ -116,6 +116,19 @@ try {
     await shot(page, '09b-robinu-home');
     await page.evaluate((t) => { location.hash = `#/app/robinu/stock/${t}`; }, ticker);
     await page.locator('[data-app="robinu"]').getByRole('button', { name: 'Trade', exact: true }).waitFor();
+    // limit order: place, see it listed, cancel it
+    await page.locator('[data-app="robinu"]').getByRole('button', { name: 'Trade', exact: true }).click();
+    await page.getByRole('button', { name: 'Buy', exact: true }).click();
+    await page.getByLabel('Order type').selectOption('limit');
+    await page.getByLabel('Shares').fill('5');
+    await page.getByLabel('Limit price').fill('1.00');
+    await page.getByRole('button', { name: 'Review order' }).click();
+    await page.getByRole('button', { name: /Submit order/ }).press('Enter');
+    await page.getByRole('heading', { name: 'Order placed' }).waitFor();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('heading', { name: 'Your orders' }).waitFor();
+    await page.getByRole('button', { name: /^Cancel Limit buy 5/ }).click();
+    await page.getByRole('heading', { name: 'Your orders' }).waitFor({ state: 'detached' });
   });
   await step('buy a gold chain on Jotazon', async () => {
     await page.getByRole('button', { name: 'Home' }).click();
