@@ -1,7 +1,14 @@
 # Changelog
 
-## [0.15.1] — 2026-12-01 — Back button fix
+## [0.15.1] — 2026-12-01 — Back button fix, founding crash
 ### Fixed
+- **Blank screen after founding a company.** Your founder shares reached your portfolio a moment before the company's first price, and net worth crashed while reading a price that didn't exist yet. Now:
+  - Valuation uses the founder price until the first quote arrives.
+  - The new company's page shows "Your IPO is being processed" until the next tick, then switches to the live chart.
+  - Back from it goes to Robin U, not the finished form.
+  - Robin U, the Times and the screener skip stocks that have no quote yet.
+- **No more blank screens from crashes.** Every app (and the phone itself) now catches crashes and shows a "hit a snag" card with Try again, Home and Reload, instead of a blank screen.
+- New unit test for valuation with a stock that has no quote yet. New live check: `scripts/repro-found.mjs`.
 - **Back no longer closes an app from an inner screen.** Apps reopen where you left them (for example a stock page in Robin U). Back used to take you straight to the home screen; it now steps up inside the app first (stock → Robin U → home). This covers the on-screen Back button, Escape, and the phone's own back gesture or browser back. It applies to every app and to the app switcher.
 - Browser test: new step covering both the on-screen Back and the browser back.
 

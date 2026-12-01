@@ -14,7 +14,7 @@ import { buyItem, sellItem, type StoreResult } from './store';
 import type { AllTimeRow, AppNotification, ArchivedSeason, Avatar, Award, AwardId, Division, GameState, InventoryItem, LeaderRow, LimitOrder, NewsArticle, Player, PlayerSettings, PublicProfile } from './types';
 import { divisionName, divisionOutcome, divisionZones, rankAlert } from './divisions';
 export type { LeaderRow } from './types';
-import { playerNetWorth, rivalNetWorth } from './valuation';
+import { markPrice, playerNetWorth, positionPrice, rivalNetWorth } from './valuation';
 
 export const NEWS_CAP = 250;
 export const NOTIFICATION_CAP = 100;
@@ -263,7 +263,7 @@ export function marginCheck(state: GameState, at: number) {
   const assets = () => { const n = playerNetWorth(state); return n.cash + n.securities + n.possessions; };
   if (assets() >= cov * p.debt) return;
   const sold: string[] = [];
-  const positions = Object.values(p.positions).sort((a, b) => b.qty * state.market.companies[b.ticker].price - a.qty * state.market.companies[a.ticker].price);
+  const positions = Object.values(p.positions).sort((a, b) => b.qty * positionPrice(state.market, b) - a.qty * positionPrice(state.market, a));
   for (const pos of positions) {
     const r = placeOrder(state, { ticker: pos.ticker, side: 'sell', qty: pos.qty, idempotencyKey: `mc:${pos.ticker}:${state.market.tick}`, expectedTick: state.market.tick }, at);
     if (r.ok) sold.push(pos.ticker);
@@ -516,7 +516,7 @@ export function localProfile(state: GameState, id: string): PublicProfile | null
   const p = state.player;
   if (p && id === p.id) {
     const nw = playerNetWorth(state);
-    const holdings = Object.values(p.positions).map((pos) => ({ ticker: pos.ticker, v: pos.qty * state.market.companies[pos.ticker].price })).sort((a, b) => b.v - a.v).slice(0, 3);
+    const holdings = Object.values(p.positions).map((pos) => ({ ticker: pos.ticker, v: pos.qty * positionPrice(state.market, pos) })).sort((a, b) => b.v - a.v).slice(0, 3);
     const trophies: Record<string, number> = {};
     for (const a of state.archive) for (const t of a.trophies) trophies[t] = (trophies[t] ?? 0) + 1;
     const at = allTimeLocal(state)[0];
@@ -531,7 +531,7 @@ export function localProfile(state: GameState, id: string): PublicProfile | null
   }
   const r = state.rivals.find((x) => x.id === id);
   if (!r) return null;
-  const holdings = r.holdings.map((h) => ({ ticker: h.ticker, v: h.qty * state.market.companies[h.ticker].price })).sort((a, b) => b.v - a.v).slice(0, 3);
+  const holdings = r.holdings.map((h) => ({ ticker: h.ticker, v: h.qty * markPrice(state.market, h.ticker) })).sort((a, b) => b.v - a.v).slice(0, 3);
   return {
     id, name: r.name, avatar: r.avatar, title: 'Demo rival', titles: [], isPlayer: false, isDemo: true, blurb: r.blurb,
     divisionTier: state.player?.divisionTier ?? 0, achievements: 0,
@@ -644,7 +644,7 @@ export function rolloverSeason(state: GameState, cutoff: number) {
         finalNetWorth: me.netWorth, returnPct: me.returnPct, fame: me.fame,
         rankNetWorth: rankNw, rankFame, fieldSize: rows.length, trophies,
         possessions: p.inventory.map((i) => ({ itemId: i.itemId, name: CATALOG_BY_ID[i.itemId]?.name ?? i.itemId, pricePaid: i.pricePaid })),
-        topHoldings: Object.values(p.positions).map((pos) => ({ ticker: pos.ticker, qty: pos.qty, value: pos.qty * state.market.companies[pos.ticker].price }))
+        topHoldings: Object.values(p.positions).map((pos) => ({ ticker: pos.ticker, qty: pos.qty, value: pos.qty * positionPrice(state.market, pos) }))
           .sort((a, b) => b.value - a.value).slice(0, 5),
         trades: p.tradesCount,
         bestTrade: bestTradeOf(p),

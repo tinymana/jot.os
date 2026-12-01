@@ -428,6 +428,7 @@ export function stepMarket(market: MarketState, seed: number, config: EconomyCon
 
 export function dayChange(market: MarketState, ticker: string): { abs: Minor; pct: number } {
   const cm = market.companies[ticker];
+  if (!cm) return { abs: 0, pct: 0 };
   const abs = cm.price - cm.dayOpen;
   return { abs, pct: cm.dayOpen ? abs / cm.dayOpen : 0 };
 }

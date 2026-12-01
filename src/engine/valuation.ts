@@ -4,6 +4,16 @@ import type { Minor } from './money';
 import { resaleValue } from './store';
 import type { GameState, MarketState, Rival } from './types';
 
+/**
+ * Mark-to-market price. A ticker can be held before the client has its first quote (a citizen company founded a
+ * moment ago lists on the next tick), so fall back to the given price (e.g. the position's average cost) instead of crashing.
+ */
+export function markPrice(market: MarketState, ticker: string, fallback: Minor = 0): Minor {
+  return market.companies[ticker]?.price ?? fallback;
+}
+export const positionPrice = (market: MarketState, pos: { ticker: string; qty: number; costBasis: Minor }): Minor =>
+  markPrice(market, pos.ticker, pos.qty ? Math.round(pos.costBasis / pos.qty) : 0);
+
 export interface NetWorth {
   cash: Minor;
   securities: Minor;
@@ -21,7 +31,7 @@ export function playerNetWorth(state: GameState): NetWorth {
   if (!p) return { cash: 0, securities: 0, possessions: 0, liabilities: 0, total: 0 };
   const cash = balanceOf(state.ledger, cashAccount(p.id));
   let securities = 0;
-  for (const pos of Object.values(p.positions)) securities += pos.qty * state.market.companies[pos.ticker].price;
+  for (const pos of Object.values(p.positions)) securities += pos.qty * positionPrice(state.market, pos);
   let possessions = 0;
   for (const inv of p.inventory) possessions += resaleValue(inv);
   const liabilities = p.debt ?? 0;
@@ -30,7 +40,7 @@ export function playerNetWorth(state: GameState): NetWorth {
 
 export function rivalNetWorth(rival: Rival, market: MarketState): Minor {
   let v = rival.cash;
-  for (const h of rival.holdings) v += h.qty * market.companies[h.ticker].price;
+  for (const h of rival.holdings) v += h.qty * markPrice(market, h.ticker);
   for (const id of rival.items) {
     const it = CATALOG_BY_ID[id];
     if (it) v += Math.round((it.price * it.resaleBps) / 10_000);

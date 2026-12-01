@@ -6,6 +6,8 @@ interface NavCtx {
   segments: string[];
   go: (path: string) => void;
   back: () => void;
+  /** Go to `path` without leaving the current screen in history (e.g. a finished form). */
+  replace: (path: string) => void;
   home: () => void;
 }
 const Ctx = createContext<NavCtx | null>(null);
@@ -68,13 +70,20 @@ export function NavProvider({ children }: { children: ReactNode }) {
     setPath(up);
   }, []);
 
+  const replace = useCallback((p: string) => {
+    if (p === read()) return;
+    stack.current[stack.current.length - 1] = p;
+    window.history.replaceState(null, '', `#${p}`);
+    setPath(p);
+  }, []);
+
   const home = useCallback(() => {
     if (read() === '/') return;
     stack.current.push('/');
     window.location.hash = '/';
   }, []);
 
-  const value = useMemo(() => ({ path, segments: path.split('/').filter(Boolean), go, back, home }), [path, go, back, home]);
+  const value = useMemo(() => ({ path, segments: path.split('/').filter(Boolean), go, back, replace, home }), [path, go, back, replace, home]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

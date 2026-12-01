@@ -6,6 +6,7 @@ import { prefs, useGame } from './game';
 import { useNav } from './nav';
 import { APP_BY_ID, APPS, type AppDef } from './registry';
 import { artWallpaperUrl } from './artWallpapers';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { useCustomWallpaper } from './wallpaper';
 import { SeasonRecap } from './SeasonRecap';
 
@@ -282,9 +283,11 @@ export function Shell() {
           return (
             <section key={id} className="app-window" data-app={id} hidden={id !== activeId} aria-label={a.name}
               onScroll={(e) => { if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0; }}>
-              <Suspense fallback={<div className="empty" style={{ paddingTop: 140 }}>Opening {a.name}…</div>}>
-                <C sub={id === activeId ? seg.slice(2) : (lastSub.current[id] ?? [])} />
-              </Suspense>
+              <ErrorBoundary label={a.name} resetKey={id === activeId ? seg.join('/') : id} onHome={() => nav.home()}>
+                <Suspense fallback={<div className="empty" style={{ paddingTop: 140 }}>Opening {a.name}…</div>}>
+                  <C sub={id === activeId ? seg.slice(2) : (lastSub.current[id] ?? [])} />
+                </Suspense>
+              </ErrorBoundary>
             </section>
           );
         })}

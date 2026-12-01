@@ -1,3 +1,4 @@
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { useEffect, useState } from 'react';
 import { hasOnlineHint } from '../online/client';
 import { BriefingPanel, TapePanel } from './Companion';
@@ -89,7 +90,7 @@ function Phone() {
     <div className="phone">
       <div className={`screen ${motion}`} style={{ ['--text-scale' as string]: s?.textScale ?? 1 }}>
         <div className="notch" aria-hidden="true" />
-        {content}
+        <ErrorBoundary resetKey={stage}>{content}</ErrorBoundary>
         {!(stage === 'os' && state.player) && <MiniClock />}
       </div>
     </div>

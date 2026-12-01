@@ -126,7 +126,7 @@ function Article({ id }: { id: string }) {
         <div className="section">
           <h2 className="section-title">Securities in this story</h2>
           <ul className="list">
-            {a.tickers.map((t) => {
+            {a.tickers.filter((t) => COMPANY_BY_TICKER[t] && state.market.companies[t]).map((t) => {
               const c = COMPANY_BY_TICKER[t];
               return (
                 <li key={t}>

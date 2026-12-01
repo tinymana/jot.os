@@ -31,6 +31,7 @@ export default function RobinU({ sub }: AppProps) {
   return (
     <div className="app-scroll rh" style={robinTheme}>
       {view === 'stock' && arg && COMPANY_BY_TICKER[arg] && state.market.companies[arg] ? <StockDetail ticker={arg} />
+        : view === 'stock' && arg && (COMPANY_BY_TICKER[arg] || state.player?.positions[arg]) ? <ListingPending ticker={arg} />
         : view === 'activity' ? <Activity />
           : view === 'markets' ? <Markets initialSector={(arg as Sector) in SECTORS ? (arg as Sector) : 'all'} />
             : view === 'found' ? <FoundCompany />
@@ -228,7 +229,7 @@ function Markets({ initialSector }: { initialSector: Sector | 'all' }) {
   const industries = useMemo(() => [...new Set(listed.filter((c) => sector === 'all' || c.sector === sector).map((c) => c.industry))].sort(), [sector, listed.length]); // eslint-disable-line
   const rows = useMemo(() => {
     const m = state.market;
-    const base = searchListings(listed, q).filter((c) => (sector === 'all' || c.sector === sector) && (tier === 'all' || c.tier === tier) && (industry === 'all' || c.industry === industry));
+    const base = searchListings(listed, q).filter((c) => m.companies[c.ticker] && (sector === 'all' || c.sector === sector) && (tier === 'all' || c.tier === tier) && (industry === 'all' || c.industry === industry));
     const cap = (c: CompanyDef) => m.companies[c.ticker].price * c.sharesOutstanding;
     const pe = (c: CompanyDef) => { const eps = m.companies[c.ticker].eps ?? c.fundamentals.eps; return eps > 0 ? m.companies[c.ticker].price / eps : Infinity; };
     const ch = (c: CompanyDef) => dayChange(m, c.ticker).pct;
@@ -578,7 +579,7 @@ function FoundCompany() {
         setBusy(true); setErr(null);
         const r = await actions.foundCompany({ name: nameClean, ticker: t, sector, industry, tagline: tagline.trim(), dividend }).catch((x: Error) => ({ ok: false, error: x.message }));
         setBusy(false);
-        if (r.ok) nav.go(`/app/robinu/stock/${t}`);
+        if (r.ok) nav.replace(`/app/robinu/stock/${t}`); // the form is done: Back from the new listing returns to Robin U
         else setErr(FOUND_ERR[r.error ?? ''] ?? r.error ?? 'Something went wrong.');
       }}>
         <div className="rh-field"><label htmlFor="co-name">Company name</label>
@@ -839,7 +840,7 @@ function SwipeToSubmit({ onSubmit, busy, disabled }: { onSubmit: () => void; bus
 
 function AlertSheet({ ticker, onClose }: { ticker: string; onClose: () => void }) {
   const { state, actions } = useGame();
-  const price = state.market.companies[ticker].price;
+  const price = state.market.companies[ticker]?.price ?? 0;
   const [op, setOp] = useState<'above' | 'below'>('above');
   const [text, setText] = useState((price / 100).toFixed(2));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -912,6 +913,31 @@ function Activity() {
             </li>
           ))}</ul>
         ))}
+      </div>
+    </>
+  );
+}
+
+/** A citizen company founded moments ago: shares are already in the founder's portfolio, but trading (and the first
+ * quote) only start with the next market tick. */
+function ListingPending({ ticker }: { ticker: string }) {
+  const { state } = useGame();
+  const nav = useNav();
+  const c = COMPANY_BY_TICKER[ticker];
+  const pos = state.player?.positions[ticker];
+  return (
+    <>
+      <div className="rh-top"><button className="rh-icon-btn" onClick={() => nav.back()} aria-label="Back"><Icon name="back" size={24} /></button></div>
+      <div className="rh-hero">
+        <h1 className="rh-order-title" style={{ margin: '0 0 4px' }} tabIndex={-1} data-autofocus>{c?.name ?? ticker}</h1>
+        <p className="note" style={{ margin: 0 }}>{ticker} · Listing on the Jottonia Exchange…</p>
+      </div>
+      <div className="section">
+        <div className="card" role="status">
+          <strong>Your IPO is being processed.</strong>
+          <p className="note">Trading opens at the next market tick (within about a minute). This page will switch to the live chart on its own.</p>
+          {pos && <p className="note">You hold <strong>{pos.qty.toLocaleString()}</strong> founder shares.</p>}
+        </div>
       </div>
     </>
   );
