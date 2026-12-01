@@ -170,6 +170,7 @@ export function Site() {
       <footer className="wrap footer">
         <span>© Tiny Mana Studios · JotOS, Jottonia and all names are provisional working titles.</span>
         <span>A game with fictional currency only. No real-money trading, wagering or cash-out.</span>
+        <span>In honour of Jahn Otto Andersen, creator of the original Jottonia.</span>
       </footer>
 
       {lightbox !== null && (

@@ -190,6 +190,13 @@ try {
     if (!bg.startsWith('url("data:image/jpeg')) throw new Error(`wallpaper not applied: ${bg.slice(0, 60)}`);
     await shot(page, '16-custom-wallpaper');
   });
+  await step('credits honour the original creator', async () => {
+    await page.goto(`${BASE}play/#/app/settings`);
+    const c = page.getByText('Jahn Otto Andersen');
+    await c.scrollIntoViewIfNeeded();
+    await c.waitFor();
+    await shot(page, '16b-credits');
+  });
   await step('settings & demo season rollover archives results', async () => {
     await page.goto(`${BASE}play/#/app/settings`); // same document: hash navigation, no splash
     await page.getByRole('button', { name: /End this round now/ }).click();

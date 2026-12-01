@@ -180,6 +180,15 @@ export default function Settings(_: AppProps) {
         </div>
       </div>
       )}
+      <div className="section">
+        <h2 className="section-title">Credits</h2>
+        <div className="card" style={{ textAlign: 'center', border: '1px solid rgba(236,201,118,0.35)' }}>
+          <div className="rep" style={{ color: 'var(--gold-400)', letterSpacing: '0.12em' }}>IN HONOUR OF</div>
+          <div style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 700, margin: '6px 0 4px' }}>Jahn Otto Andersen</div>
+          <div className="note" style={{ marginTop: 0 }}>Creator of the original Jottonia</div>
+          <p className="note">JotOS is a love letter to the game that started it all. Thank you for building the Republic we grew up trading in.</p>
+        </div>
+      </div>
       <p className="note" style={{ padding: '0 18px', textAlign: 'center' }}>JotOS · A Tiny Mana Studios game · All names provisional</p>
 
       {editing && <EditProfile onClose={() => setEditing(false)} />}
