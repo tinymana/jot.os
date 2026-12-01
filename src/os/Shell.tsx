@@ -5,6 +5,7 @@ import { timeAgo } from '../ui/common';
 import { prefs, useGame } from './game';
 import { useNav } from './nav';
 import { APP_BY_ID, APPS, type AppDef } from './registry';
+import { artWallpaperUrl } from './artWallpapers';
 import { useCustomWallpaper } from './wallpaper';
 import { SeasonRecap } from './SeasonRecap';
 
@@ -260,10 +261,11 @@ export function Shell() {
   const custom = useCustomWallpaper();
   const chosen = state.player?.settings.wallpaper ?? 'gold-coast';
   // 'custom' is a device-local photo; on a device without it, fall back to the default wallpaper.
-  const wallpaper = chosen === 'custom' && !custom ? 'gold-coast' : chosen;
+  const artUrl = artWallpaperUrl(chosen);
+  const wallpaper = (chosen === 'custom' && !custom) || (chosen.startsWith('art-') && !artUrl) ? 'gold-coast' : chosen;
 
   return (
-    <div className={`screen-inner wall-${wallpaper}`} style={{ position: 'absolute', inset: 0, ...(wallpaper === 'custom' && custom ? { backgroundImage: `url(${custom})` } : {}) }}>
+    <div className={`screen-inner wall-${wallpaper}`} style={{ position: 'absolute', inset: 0, ...(wallpaper === 'custom' && custom ? { backgroundImage: `url(${custom})` } : artUrl ? { background: `#05060f center / cover no-repeat url(${artUrl})` } : {}) }}>
       <StatusBar ink={active?.statusInk} bg={active?.statusBg} onToggle={() => setNc((v) => !v)} unread={unread} />
       <div {...({ inert: activeId || nc || switcher ? '' : undefined } as object)} aria-hidden={activeId || nc || switcher ? true : undefined}>
         <Home open={open} />

@@ -4,6 +4,7 @@ import { prefs, useGame } from '../os/game';
 import type { AppProps } from '../os/registry';
 import { HAS_LOCK_ART } from '../os/LockScreen';
 import { DEFAULT_SPLASH, type SplashStyle } from '../os/Splash';
+import { ART_WALLPAPERS } from '../os/artWallpapers';
 import { clearCustomWallpaper, setCustomWallpaperFromFile, useCustomWallpaper } from '../os/wallpaper';
 import { Avatar, AVATAR_COLORS, AVATAR_GLYPHS } from '../ui/Avatar';
 import { AppHeader, Segmented, Sheet } from '../ui/common';
@@ -83,6 +84,10 @@ export default function Settings(_: AppProps) {
             {WALLPAPERS.map((w) => (
               <button key={w.id} className={`wall-${w.id}`} aria-label={w.name} aria-pressed={s.wallpaper === w.id} onClick={() => set('wallpaper', w.id)}
                 style={{ aspectRatio: '0.5', borderRadius: 10, border: s.wallpaper === w.id ? '2px solid var(--gold-400)' : '1px solid var(--line)', cursor: 'pointer' }} />
+            ))}
+            {ART_WALLPAPERS.map((w) => (
+              <button key={w.id} aria-label={w.name} aria-pressed={s.wallpaper === w.id} onClick={() => set('wallpaper', w.id)}
+                style={{ aspectRatio: '0.5', borderRadius: 10, background: `#05060f center / cover no-repeat url(${w.url})`, border: s.wallpaper === w.id ? '2px solid var(--gold-400)' : '1px solid var(--line)', cursor: 'pointer' }} />
             ))}
             <label aria-label={customWall ? 'Use your photo as wallpaper' : 'Choose a photo for your wallpaper'}
               style={{ aspectRatio: '0.5', borderRadius: 10, border: s.wallpaper === 'custom' ? '2px solid var(--gold-400)' : '1px dashed var(--gold-600)', cursor: 'pointer',
