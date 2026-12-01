@@ -7,6 +7,8 @@
   - The new company's page shows "Your IPO is being processed" until the next tick, then switches to the live chart.
   - Back from it goes to Robin U, not the finished form.
   - Robin U, the Times and the screener skip stocks that have no quote yet.
+- **Automatic crash reports.** When the safety net catches a crash (or an uncaught error), it sends the error, the screen, the version and the device to the feedback inbox as an "[auto crash report]" bug, at most once per crash per session. A second blank-screen report (tapping a Rich List rank alert) couldn't be reproduced on either the old or the new build, even with the player's own data and companies deleted mid-session. The next occurrence will report itself.
+- **The safety net now covers the whole page**, including the server connection layer.
 - **No more blank screens from crashes.** Every app (and the phone itself) now catches crashes and shows a "hit a snag" card with Try again, Home and Reload, instead of a blank screen.
 - New unit test for valuation with a stock that has no quote yet. New live check: `scripts/repro-found.mjs`.
 - **Back no longer closes an app from an inner screen.** Apps reopen where you left them (for example a stock page in Robin U). Back used to take you straight to the home screen; it now steps up inside the app first (stock → Robin U → home). This covers the on-screen Back button, Escape, and the phone's own back gesture or browser back. It applies to every app and to the app switcher.

@@ -44,5 +44,32 @@ try {
   await p.waitForTimeout(65000); // across a tick
   await p.screenshot({ path: `${OUT}/repro-3-later.png` });
   console.log('HASH', await p.evaluate(() => location.hash), 'ROOTLEN', await p.evaluate(() => document.getElementById('root')?.innerHTML.length));
+  if (process.env.BUY) { // also hold another citizen's company
+    await p.evaluate((t) => { location.hash = `/app/robinu/stock/${t}`; }, process.env.BUY);
+    await p.locator('[data-app="robinu"]').getByRole('button', { name: 'Buy', exact: true }).click({ timeout: 15000 });
+    await p.getByRole('dialog').getByLabel('Shares').fill('1');
+    for (let i = 0; i < 4; i++) { // a tick can move the price between review and submit
+      await p.getByRole('button', { name: 'Review order' }).click();
+      await p.getByRole('button', { name: /Submit order/ }).press('Enter');
+      if (await p.getByRole('heading', { name: 'Order filled' }).waitFor({ timeout: 8000 }).then(() => true, () => false)) break;
+    }
+    await p.getByRole('heading', { name: 'Order filled' }).waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: 'Done' }).click();
+    console.log('BOUGHT', process.env.BUY);
+  }
+  if (process.env.RELOAD) { await p.evaluate(() => { location.hash = '/'; }); await p.reload(); await p.getByRole('button', { name: /^Net worth/ }).waitFor({ timeout: 30000 }); console.log('RELOADED'); }
+  if (process.env.RICHLIST) {
+    for (const h of ['/app/richlist', '/app/richlist/vip', '/app/richlist/alltime', '/app/richlist/records', '/app/richlist/hall']) {
+      await p.evaluate((x) => { location.hash = x; }, h);
+      await p.waitForTimeout(2500);
+      const txt = await p.evaluate(() => document.body.innerText.slice(0, 80).replace(/\n/g, ' | '));
+      console.log('RL', h, 'ROOTLEN', await p.evaluate(() => document.getElementById('root')?.innerHTML.length), txt);
+    }
+    await p.evaluate(() => { location.hash = '/app/richlist'; });
+    await p.waitForTimeout(2000);
+    const row = p.locator('[data-app="richlist"] .board-row').first();
+    if (await row.count()) { await row.click(); await p.waitForTimeout(2500); console.log('PROFILE', await p.evaluate(() => location.hash), await p.evaluate(() => document.getElementById('root')?.innerHTML.length)); }
+    await p.screenshot({ path: `${OUT}/repro-4-richlist.png` });
+  }
 } catch (e) { console.log('FAIL', e.message.split('\n')[0]); await p.screenshot({ path: `${OUT}/repro-fail.png` }); }
 await browser.close(); server.kill();

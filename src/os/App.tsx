@@ -1,4 +1,4 @@
-import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { ErrorBoundary, reportCrash, setCrashReporter } from '../ui/ErrorBoundary';
 import { useEffect, useState } from 'react';
 import { hasOnlineHint } from '../online/client';
 import { BriefingPanel, TapePanel } from './Companion';
@@ -38,7 +38,14 @@ function Connecting({ text, error, onRetryDemo }: { text: string; error?: string
 }
 
 function Phone() {
-  const { state, mode, online, intent, switchMode } = useGame();
+  const { state, mode, online, intent, switchMode, actions } = useGame();
+  // Crash reports go to the feedback inbox (online), so a crash a player hits can be diagnosed.
+  useEffect(() => {
+    setCrashReporter((text, context) => { actions.sendFeedback('bug', text, context).catch(() => {}); });
+    const onErr = (e: ErrorEvent) => { if (e.error) reportCrash(e.error, 'window'); };
+    window.addEventListener('error', onErr);
+    return () => { setCrashReporter(null); window.removeEventListener('error', onErr); };
+  }, [actions]);
   const splashStyle = prefs.get<SplashStyle>('splash', DEFAULT_SPLASH);
   const skipSplash = splashStyle === 'off' || intent !== undefined;
   const [stage, setStage] = useState<Stage>(() => {
