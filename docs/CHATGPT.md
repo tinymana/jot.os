@@ -127,7 +127,7 @@ These items are in the game but were cut from busy image sheets. Redoing them in
 
 ---
 
-## Batch 5 — The Andersen Monument · 1 image
+## Batch 5 — The Andersen Monument · 1 image ✓ DONE (received 2026-12-01)
 
 A tribute to Jahn Otto Andersen, creator of the original Jottonia. It shows up in the Jottonia Times feature "The Man Who Drew the Map".
 

@@ -9,7 +9,7 @@
 - **26 wallpapers** (8 painted Jottonia scenes; clouds, emerald silk, neon wave, alpine lake; a 5-piece "Glam" set; 4 fun cartoon scenes; 5 Tiny Mana Studios scenes) selectable in Citizen ID → Appearance (new: `src/os/artWallpapers.ts` picks up anything in `src/assets/wallpapers/`).
 ### Added
 - **Credits** in Citizen ID and on the website footer: in honour of Jahn Otto Andersen, creator of the original Jottonia.
-- **The Andersen Monument**: a permanent Jottonia Times feature, "The Man Who Drew the Map" (From the Archives, on the Top page and linked from Credits). The statue stands in Founders' Square. It is an editorial tribute only: never part of market news and never moves prices. Statue art is requested in `docs/CHATGPT.md` (Batch 5) and appears automatically from `src/assets/feature/andersen-monument.*`.
+- **The Andersen Monument**: a permanent Jottonia Times feature, "The Man Who Drew the Map" (From the Archives, on the Top page and linked from Credits). The statue stands in Founders' Square. It is an editorial tribute only: never part of market news and never moves prices. Includes the monument painting (`src/assets/feature/andersen-monument.webp`) as the story image and on the Times front-page card.
 ### Fixed
 - Home screen: the dock no longer covers the first row of app icons on small phones. Widgets and apps now scroll in their own area above a fixed dock, fading out at its edge.
 

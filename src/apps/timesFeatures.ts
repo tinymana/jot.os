@@ -16,7 +16,7 @@ export const FEATURES: Feature[] = [
     headline: 'The Man Who Drew the Map',
     dek: 'Before there was a Penn Street, a Rich List or a single Spenn, there was Jahn Otto Andersen — and an idea.',
     body: [
-      'Every Jottonian knows the bronze figure in Founders’ Square. Tourists photograph it, pigeons claim it, and day-traders eat their lunch on its steps. The plaque is short: “Jahn Otto Andersen — he built the Republic.”',
+      'Every Jottonian knows the bronze figure in Founders’ Square. Tourists photograph it, pigeons claim it, and day-traders eat their lunch on its steps. The plaque is short: “Jahn Otto Andersen — Founder of Jottonia.”',
       'Long before JotOS put the Republic in your pocket, Andersen created the original Jottonia: an online country where citizens traded shares, chased fame, spent fortunes on gloriously useless things and argued about who was really the richest. Everything you do here grew from that game.',
       'The rivalry of the Rich List, the thrill of a well-timed trade and the joy of buying something absurd simply because you can — the Republic has always run on them, and it started with him.',
       'The monument faces the harbour, so that he can keep an eye on the market. Tradition says that citizens who touch the statue’s shoe before their first trade of the round will have a lucky month. The Bank of Jottonia declined to comment.',
