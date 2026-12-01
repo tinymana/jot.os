@@ -8,7 +8,7 @@ import { idemKey, useGame } from '../os/game';
 import { useNav } from '../os/nav';
 import type { AppProps } from '../os/registry';
 import { LineChart, type Point } from '../ui/Chart';
-import { AppHeader, Change, Money, Segmented, Sheet, timeAgo } from '../ui/common';
+import { AppHeader, Change, CompanyBadge, Money, Segmented, Sheet, timeAgo } from '../ui/common';
 import { formatCountdown } from '../engine';
 import { Icon } from '../ui/Icons';
 
@@ -372,8 +372,13 @@ function StockDetail({ ticker }: { ticker: string }) {
         </div>
       </div>
       <div className="rh-hero">
-        <div className="rh-label">{c.ticker}</div>
-        <h1 className="rh-name" tabIndex={-1} data-autofocus>{c.name}</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <CompanyBadge ticker={c.ticker} color={c.color} size={40} industry={c.industry} />
+          <div style={{ minWidth: 0 }}>
+            <div className="rh-label">{c.ticker}</div>
+            <h1 className="rh-name" tabIndex={-1} data-autofocus>{c.name}</h1>
+          </div>
+        </div>
         {c.founder && <div className="rh-founder">Citizen-founded by <strong>{c.founder.name}</strong>{c.founder.id === state.player?.id || state.remote?.playerCompanies?.some((x) => x.ticker === c.ticker && x.isMine) ? ' (you)' : ''}</div>}
         <div className="rh-big num" aria-live="polite">{formatPenn(shown)}</div>
         <Delta abs={change} pct={base ? change / base : 0} when={when} />

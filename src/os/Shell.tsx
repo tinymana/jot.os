@@ -10,6 +10,12 @@ import { SeasonRecap } from './SeasonRecap';
 
 const KEEP_ALIVE = 4;
 
+/** App icons from src/assets/apps/<id>.(png|webp) replace the drawn tiles (docs/ART_LIST.md). */
+const APP_ICONS: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob('../assets/apps/*.{png,webp,jpg,jpeg}', { eager: true, import: 'default' }) as Record<string, string>)
+    .map(([path, url]) => [path.split('/').pop()!.replace(/\.[a-z]+$/, ''), url]),
+);
+
 function useClock(now: number) {
   const d = new Date(now);
   return {
@@ -61,7 +67,9 @@ function Home({ open }: { open: (app: AppDef) => void }) {
       onClick={() => (a.availability === 'mvp' ? open(a) : setLockedApp(a))}
       aria-label={`${a.name}${a.availability === 'later' ? ' (coming later)' : ''}${badges[a.id] ? `, ${badges[a.id]} new` : ''}`}>
       <span className="tile" style={{ background: a.tile, color: a.tileInk ?? '#fff' }}>
-        <Icon name={a.availability === 'later' ? 'lock' : a.icon} size={30} weight={1.7} />
+        {APP_ICONS[a.id] && a.availability !== 'later'
+          ? <img src={APP_ICONS[a.id]} alt="" aria-hidden="true" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} />
+          : <Icon name={a.availability === 'later' ? 'lock' : a.icon} size={30} weight={1.7} />}
         {badges[a.id] ? <span className="badge">{badges[a.id]}</span> : null}
       </span>
       <span className="label">{a.name}</span>

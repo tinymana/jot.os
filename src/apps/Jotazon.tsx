@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import {
   CATALOG, CATALOG_BY_ID, CATEGORY_LABELS, fameForNextCopy, formatPenn, penn, ownedCount, playerNetWorth,
-  resaleValue, STORE_ERROR_TEXT, type CatalogItem, type InventoryItem, type ItemCategory,
+  resaleValue, STORE_ERROR_TEXT, STORES, storeOf, type CatalogItem, type InventoryItem, type ItemCategory, type StoreId,
 } from '../engine';
 import { idemKey, useGame } from '../os/game';
 import { useNav } from '../os/nav';
@@ -10,42 +10,70 @@ import { AppHeader, Money, Segmented, Sheet } from '../ui/common';
 import { Icon } from '../ui/Icons';
 import { ItemArt } from '../ui/ItemArt';
 
-const theme = {
-  '--app-bg': '#121016', '--app-accent': '#ffb347', '--app-accent-ink': '#2a1300', '--app-muted': '#a69d8f',
-  '--app-card': 'rgba(255,179,71,0.06)', '--app-card-2': 'rgba(255,179,71,0.14)', '--app-line': 'rgba(255,255,255,0.08)', '--sheet-bg': '#1b1720',
-} as CSSProperties;
+const mk = (bg: string, accent: string, ink: string, sheet: string) => ({
+  '--app-bg': bg, '--app-accent': accent, '--app-accent-ink': ink, '--app-muted': '#a69d8f',
+  '--app-card': `color-mix(in srgb, ${accent} 7%, transparent)`, '--app-card-2': `color-mix(in srgb, ${accent} 15%, transparent)`, '--app-line': 'rgba(255,255,255,0.08)', '--sheet-bg': sheet,
+} as CSSProperties);
+const THEMES: Record<StoreId, CSSProperties> = {
+  jotazon: mk('#121016', '#ffb347', '#2a1300', '#1b1720'),
+  motors: mk('#140a0a', '#ff5a4a', '#2a0603', '#1f1010'),
+  marina: mk('#06121a', '#4fc3e0', '#04202c', '#0c1c26'),
+  jotbnb: mk('#160b10', '#ff6f91', '#2c0812', '#22111a'),
+};
+const TITLES: Record<StoreId, JSX.Element> = {
+  jotazon: <span>jot<span style={{ color: 'var(--app-accent)' }}>azon</span></span>,
+  motors: <span>Jot <span style={{ color: 'var(--app-accent)' }}>Motors</span></span>,
+  marina: <span><span style={{ color: 'var(--app-accent)' }}>Marina</span></span>,
+  jotbnb: <span>jot<span style={{ color: 'var(--app-accent)' }}>bnb</span></span>,
+};
+const MINE_LABEL: Record<StoreId, string> = { jotazon: 'My Stuff', motors: 'My Garage', marina: 'My Berths', jotbnb: 'My Properties' };
+const BLURB: Record<StoreId, string> = {
+  jotazon: 'Possessions count toward net worth at resale value only, so luxury costs you on the leaderboard — and buys fame. Everything resets with the round and is archived to your history.',
+  motors: 'Cars hold value better the rarer they are, but every one costs you on the leaderboard. Equip one as your ride to show it off on your Citizen ID.',
+  marina: 'Boats are the loudest way to be famous on the Gold Coast. Bigger hulls, bigger fame — and bigger resale losses.',
+  jotbnb: 'Property pays rent every market day. Over a whole round the rent never quite covers the resale discount, so it is status with a cushion, not free money.',
+};
+let theme = THEMES.jotazon;
 
-export default function Jotazon({ sub }: AppProps) {
+export function Storefront({ sub, store }: AppProps & { store: StoreId }) {
   const nav = useNav();
+  theme = THEMES[store];
   const tab = sub[0] === 'mine' ? 'mine' : 'shop';
   return (
     <div className="app-scroll" style={{ ...theme, background: 'var(--app-bg)' }}>
-      <AppHeader title={<span>jot<span style={{ color: 'var(--app-accent)' }}>azon</span></span>} />
+      <AppHeader title={TITLES[store]} />
       <div className="section" style={{ marginTop: 0 }}>
-        <Segmented label="Jotazon" value={tab} onChange={(v) => nav.go(v === 'mine' ? '/app/jotazon/mine' : '/app/jotazon')}
-          options={[{ value: 'shop', label: 'Shop' }, { value: 'mine', label: 'My Stuff' }]} />
+        <Segmented label={STORES[store].name} value={tab} onChange={(v) => nav.go(v === 'mine' ? `/app/${store}/mine` : `/app/${store}`)}
+          options={[{ value: 'shop', label: 'Shop' }, { value: 'mine', label: MINE_LABEL[store] }]} />
       </div>
-      {tab === 'shop' ? <Shop /> : <Mine />}
+      {tab === 'shop' ? <Shop store={store} /> : <Mine store={store} />}
     </div>
   );
 }
 
-function Shop() {
+export default function Jotazon(props: AppProps) {
+  return <Storefront {...props} store="jotazon" />;
+}
+
+function Shop({ store }: { store: StoreId }) {
   const { state } = useGame();
   const [cat, setCat] = useState<ItemCategory | 'all'>('all');
   const [sel, setSel] = useState<CatalogItem | null>(null);
   const cash = playerNetWorth(state).cash;
-  const items = CATALOG.filter((i) => cat === 'all' || i.category === cat);
-  const cats = [...new Set(CATALOG.map((i) => i.category))];
+  const inStore = CATALOG.filter((i) => storeOf(i.category) === store).sort((a, b) => a.price - b.price);
+  const items = inStore.filter((i) => cat === 'all' || i.category === cat);
+  const cats = [...new Set(inStore.map((i) => i.category))];
   return (
     <>
       <div className="card" style={{ margin: '0 18px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span className="note">Cash available</span><Money v={cash} />
       </div>
-      <div className="chips" role="tablist" aria-label="Categories">
-        <button role="tab" className="chip" aria-selected={cat === 'all'} onClick={() => setCat('all')}>All</button>
-        {cats.map((c) => <button key={c} role="tab" className="chip" aria-selected={cat === c} onClick={() => setCat(c)}>{CATEGORY_LABELS[c]}</button>)}
-      </div>
+      {cats.length > 1 && (
+        <div className="chips" role="tablist" aria-label="Categories">
+          <button role="tab" className="chip" aria-selected={cat === 'all'} onClick={() => setCat('all')}>All</button>
+          {cats.map((c) => <button key={c} role="tab" className="chip" aria-selected={cat === c} onClick={() => setCat(c)}>{CATEGORY_LABELS[c]}</button>)}
+        </div>
+      )}
       <div className="section" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         {items.map((i) => {
           const owned = ownedCount(state, i.id);
@@ -55,13 +83,13 @@ function Shop() {
               <ItemArt item={i} size={64} />
               <strong style={{ fontSize: '0.92em', lineHeight: 1.2 }}>{i.name}</strong>
               <span className="num" style={{ fontWeight: 700 }}>{formatPenn(i.price, { compact: i.price >= penn(100_000) })}</span>
-              <span className="note">★ +{i.fame} fame · resale {i.resaleBps / 100}%</span>
+              <span className="note">★ +{i.fame} fame · resale {i.resaleBps / 100}%{i.rentBpsPerDay ? ` · rent ${(i.rentBpsPerDay / 100).toFixed(2)}%/day` : ''}</span>
               {owned > 0 && <span className="pill gold" style={{ alignSelf: 'flex-start' }}>Owned ×{owned}</span>}
             </button>
           );
         })}
       </div>
-      <p className="note" style={{ padding: '0 18px' }}>Possessions count toward net worth at resale value only, so luxury costs you on the leaderboard — and buys fame. Everything resets with the season and is archived to your history.</p>
+      <p className="note" style={{ padding: '0 18px' }}>{BLURB[store]}</p>
       {sel && <ItemSheet item={sel} onClose={() => setSel(null)} />}
     </>
   );
@@ -103,35 +131,39 @@ function ItemSheet({ item, onClose }: { item: CatalogItem; onClose: () => void }
           <div><dt>Owned</dt><dd>{owned} / {item.maxPerPlayer} this season</dd></div>
           <div><dt>Net-worth impact</dt><dd className="down num">{formatPenn(resale - item.price, { sign: true })}</dd></div>
           <div><dt>Equip slot</dt><dd>{item.slot ?? 'Display only'}</dd></div>
+          {item.rentBpsPerDay ? <div><dt>Rent per market day</dt><dd className="up num">+{formatPenn(Math.floor((item.price * item.rentBpsPerDay) / 10_000))}</dd></div> : null}
           <div><dt>Condition</dt><dd>New</dd></div>
         </dl>
         {msg && <div role="status" className="note" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)', marginBottom: 10 }}>{msg.text}</div>}
         <button className="btn" onClick={buy} disabled={busy || atLimit || cash < item.price}>
           {atLimit ? 'Limit reached' : cash < item.price ? `Need ${formatPenn(item.price - cash, { compact: true })} more` : `Buy for ${formatPenn(item.price, { compact: item.price >= penn(1_000_000) })}`}
         </button>
-        {msg?.ok && <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => { onClose(); nav.go('/app/jotazon/mine'); }}>View in My Stuff</button>}
+        {msg?.ok && <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => { onClose(); nav.go(`/app/${storeOf(item.category)}/mine`); }}>View in {MINE_LABEL[storeOf(item.category)]}</button>}
         <p className="note">Duplicates grant half the fame of the previous copy. Reselling returns the resale value and removes the fame that copy granted.</p>
       </div>
     </Sheet>
   );
 }
 
-function Mine() {
+function Mine({ store }: { store: StoreId }) {
   const { state, actions } = useGame();
   const nav = useNav();
   const p = state.player!;
   const [selling, setSelling] = useState<InventoryItem | null>(null);
   const [key, setKey] = useState(() => idemKey('sell'));
-  if (p.inventory.length === 0) {
-    return <div className="empty">Nothing yet. Every tycoon starts somewhere — perhaps with a gold chain?<br /><br /><button className="btn small" onClick={() => nav.go('/app/jotazon')}>Go shopping</button></div>;
+  const items = store === 'jotazon' ? p.inventory : p.inventory.filter((i) => CATALOG_BY_ID[i.itemId] && storeOf(CATALOG_BY_ID[i.itemId].category) === store);
+  const rentPerDay = items.reduce((s2, i) => s2 + Math.floor((i.pricePaid * (CATALOG_BY_ID[i.itemId]?.rentBpsPerDay ?? 0)) / 10_000), 0);
+  if (items.length === 0) {
+    return <div className="empty">{store === 'jotazon' ? 'Nothing yet. Every tycoon starts somewhere — perhaps with a gold chain?' : `Nothing here yet.`}<br /><br /><button className="btn small" onClick={() => nav.go(`/app/${store}`)}>Go shopping</button></div>;
   }
   return (
     <div className="section">
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
         <span>Fame</span><strong>★ {p.fame}</strong>
       </div>
+      {rentPerDay > 0 && <div className="card" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}><span>Rent per market day</span><strong className="up num">+{formatPenn(rentPerDay)}</strong></div>}
       <ul className="list">
-        {p.inventory.map((inv) => {
+        {items.map((inv) => {
           const item = CATALOG_BY_ID[inv.itemId];
           return (
             <li key={inv.instanceId} className="row" style={{ cursor: 'default' }}>
@@ -150,8 +182,8 @@ function Mine() {
         <Sheet onClose={() => setSelling(null)} label="Sell item">
           <div style={theme}>
             <h2 style={{ marginTop: 0 }}>Sell {CATALOG_BY_ID[selling.itemId].name}?</h2>
-            <p>Jotazon will pay <strong className="num">{formatPenn(resaleValue(selling))}</strong> and you&rsquo;ll lose <strong>★ {selling.fameGranted}</strong> fame.</p>
-            <button className="btn" onClick={async () => { const id = selling.instanceId; setSelling(null); await actions.sellItem(id, key); setKey(idemKey('sell')); }}>Sell to Jotazon</button>
+            <p>{STORES[store].name} will pay <strong className="num">{formatPenn(resaleValue(selling))}</strong> and you&rsquo;ll lose <strong>★ {selling.fameGranted}</strong> fame.</p>
+            <button className="btn" onClick={async () => { const id = selling.instanceId; setSelling(null); await actions.sellItem(id, key); setKey(idemKey('sell')); }}>Sell to {STORES[store].name}</button>
             <button className="btn secondary" style={{ marginTop: 8 }} onClick={() => setSelling(null)}>Keep it</button>
           </div>
         </Sheet>

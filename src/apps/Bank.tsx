@@ -11,10 +11,12 @@ const theme = {
 
 const KIND_LABEL: Record<LedgerTx['kind'], string> = {
   grant: 'Treasury grant', trade_buy: 'Robin U · buy', trade_sell: 'Robin U · sell', fee: 'Fee', dividend: 'Dividend',
-  purchase: 'Jotazon purchase', resale: 'Jotazon resale', season_close: 'Season close',
+  purchase: 'Purchase', resale: 'Resale', season_close: 'Round close', rent: 'Jotbnb rent', company_fee: 'Company fee',
+  loan: 'Bank loan', interest: 'Loan interest', rumor: 'Jotter rumour', auction: "Jotheby's",
 };
 const KIND_ICON: Record<LedgerTx['kind'], string> = {
   grant: 'bank', trade_buy: 'chart', trade_sell: 'chart', fee: 'coin', dividend: 'coin', purchase: 'bag', resale: 'bag', season_close: 'calendar',
+  rent: 'home', company_fee: 'building', loan: 'bank', interest: 'coin', rumor: 'people', auction: 'crown',
 };
 
 export default function Bank(_: AppProps) {

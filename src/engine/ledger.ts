@@ -18,6 +18,8 @@ export const SYS = {
   issuers: 'sys:issuers',
   /** Jotazon merchant account: receives purchases, pays resale. */
   jotazon: 'sys:jotazon',
+  /** Pays rent on owned property (money creation, bounded below the resale haircut). */
+  tenants: 'sys:tenants',
   /** Absorbs leftover cash at season close (money destruction). */
   seasonClose: 'sys:season_close',
 } as const;

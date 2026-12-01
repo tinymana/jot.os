@@ -94,7 +94,7 @@ export interface NewsArticle {
 
 export type LedgerKind =
   | 'grant' | 'trade_buy' | 'trade_sell' | 'fee' | 'dividend'
-  | 'purchase' | 'resale' | 'season_close';
+  | 'purchase' | 'resale' | 'season_close' | 'rent' | 'company_fee' | 'loan' | 'interest' | 'rumor' | 'auction';
 
 export interface LedgerEntry { account: string; amount: Minor }
 

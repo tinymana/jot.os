@@ -24,7 +24,18 @@ export interface CatalogItem {
   slot: EquipSlot;
   /** Key into the original placeholder art set in src/ui/ItemArt.tsx. */
   art: string;
+  /** Property only: rent paid each market day, in basis points of the price paid. Always < resale haircut over a round. */
+  rentBpsPerDay?: number;
 }
+
+export type StoreId = 'jotazon' | 'motors' | 'marina' | 'jotbnb';
+export const STORES: Record<StoreId, { name: string; categories: ItemCategory[] }> = {
+  jotazon: { name: 'Jotazon', categories: ['clothing', 'jewelry', 'watches', 'electronics', 'furniture', 'art', 'absurd'] },
+  motors: { name: 'Jot Motors', categories: ['vehicles'] },
+  marina: { name: 'Marina', categories: ['yachts'] },
+  jotbnb: { name: 'Jotbnb', categories: ['property'] },
+};
+export const storeOf = (c: ItemCategory): StoreId => (Object.keys(STORES) as StoreId[]).find((k) => STORES[k].categories.includes(c)) ?? 'jotazon';
 
 export const CATEGORY_LABELS: Record<ItemCategory, string> = {
   clothing: 'Clothing', jewelry: 'Jewelry', watches: 'Watches', electronics: 'Electronics',
@@ -52,8 +63,8 @@ export const CATALOG: CatalogItem[] = [
   item({ id: 'itm_scooter', name: 'Gilded E-Scooter', category: 'vehicles', description: 'For the last mile between the helipad and the lobby.', price: penn(6_500), fame: 20, resaleBps: 5000, rarity: 'common', maxPerPlayer: 2, slot: 'ride', art: 'scooter' }),
   item({ id: 'itm_coupe', name: 'Vroomfield Hovercoupe GT', category: 'vehicles', description: 'Hovers four centimetres off the ground. Still stuck in traffic.', price: penn(240_000), fame: 420, resaleBps: 7000, rarity: 'rare', maxPerPlayer: 2, slot: 'ride', art: 'car' }),
   item({ id: 'itm_yacht', name: 'Superyacht "Margin Call"', category: 'yachts', description: '68 metres, two helipads, one jacuzzi shaped like a Spenn sign.', price: penn(4_800_000), fame: 3_500, resaleBps: 7500, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'yacht' }),
-  item({ id: 'itm_penthouse', name: 'Gold Coast Penthouse', category: 'property', description: 'Infinity pool, harbour view, and a doorman who calls you "Chairman".', price: penn(2_200_000), fame: 2_000, resaleBps: 9200, rarity: 'legendary', maxPerPlayer: 1, slot: 'home', art: 'penthouse' }),
-  item({ id: 'itm_island', name: 'Private Island (small)', category: 'property', description: 'Technically a sandbar at low tide. Comes with a flag.', price: penn(9_500_000), fame: 6_000, resaleBps: 9000, rarity: 'legendary', maxPerPlayer: 1, slot: 'home', art: 'island' }),
+  item({ id: 'itm_penthouse', name: 'Gold Coast Penthouse', category: 'property', description: 'Infinity pool, harbour view, and a doorman who calls you "Chairman".', price: penn(2_200_000), fame: 2_000, resaleBps: 9200, rarity: 'legendary', maxPerPlayer: 1, slot: 'home', art: 'penthouse', rentBpsPerDay: 15 }),
+  item({ id: 'itm_island', name: 'Private Island (small)', category: 'property', description: 'Technically a sandbar at low tide. Comes with a flag.', price: penn(9_500_000), fame: 6_000, resaleBps: 9000, rarity: 'legendary', maxPerPlayer: 1, slot: 'home', art: 'island', rentBpsPerDay: 20 }),
   item({ id: 'itm_star', name: 'Star Naming Certificate', category: 'absurd', description: 'Name a star after yourself. The star has not been informed.', price: penn(1_500), fame: 10, resaleBps: 0, rarity: 'common', maxPerPlayer: 3, slot: null, art: 'star' }),
   item({ id: 'itm_moon', name: 'Deed to the Moon (Lot 7, North Crater)', category: 'absurd', description: 'Legally binding in exactly zero jurisdictions. Extremely impressive at parties.', price: penn(25_000_000), fame: 15_000, resaleBps: 6000, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'moon' }),
   // ---- Phase 3 additions
@@ -73,10 +84,29 @@ export const CATALOG: CatalogItem[] = [
   item({ id: 'itm_helicopter', name: 'Executive Helicopter', category: 'vehicles', description: 'Commute over traffic, and over everyone else.', price: penn(1_600_000), fame: 1_600, resaleBps: 7500, rarity: 'legendary', maxPerPlayer: 1, slot: 'ride', art: 'helicopter' }),
   item({ id: 'itm_speedboat', name: 'Harbour Speedboat', category: 'yachts', description: 'The yacht\'s little sibling, for popping out for oysters.', price: penn(180_000), fame: 300, resaleBps: 7000, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'yacht' }),
   item({ id: 'itm_submarine', name: 'Personal Submarine', category: 'yachts', description: 'For when even a superyacht feels too public.', price: penn(3_200_000), fame: 2_600, resaleBps: 7000, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'submarine' }),
-  item({ id: 'itm_condo', name: 'Harbour-View Condo', category: 'property', description: 'Floor-to-ceiling windows, so the whole city can see your bathtub.', price: penn(650_000), fame: 700, resaleBps: 9200, rarity: 'rare', maxPerPlayer: 1, slot: 'home', art: 'penthouse' }),
-  item({ id: 'itm_castle', name: 'Mountain Castle', category: 'property', description: 'Forty rooms, two moats, one very confused postal service.', price: penn(6_500_000), fame: 4_400, resaleBps: 8800, rarity: 'legendary', maxPerPlayer: 1, slot: 'home', art: 'castle' }),
+  item({ id: 'itm_condo', name: 'Harbour-View Condo', category: 'property', description: 'Floor-to-ceiling windows, so the whole city can see your bathtub.', price: penn(650_000), fame: 700, resaleBps: 9200, rarity: 'rare', maxPerPlayer: 1, slot: 'home', art: 'penthouse', rentBpsPerDay: 15 }),
+  item({ id: 'itm_castle', name: 'Mountain Castle', category: 'property', description: 'Forty rooms, two moats, one very confused postal service.', price: penn(6_500_000), fame: 4_400, resaleBps: 8800, rarity: 'legendary', maxPerPlayer: 1, slot: 'home', art: 'castle', rentBpsPerDay: 25 }),
   item({ id: 'itm_gold_toilet', name: 'Solid Gold Toilet', category: 'absurd', description: 'The throne room, literally.', price: penn(95_000), fame: 200, resaleBps: 8500, rarity: 'uncommon', maxPerPlayer: 1, slot: null, art: 'toilet' }),
   item({ id: 'itm_rocket_ticket', name: 'Suborbital Rocket Ticket', category: 'absurd', description: 'Eleven minutes of weightlessness and a lifetime of telling people about it. Non-refundable.', price: penn(750_000), fame: 1_100, resaleBps: 0, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'rocket' }),
+  // ---- Jot Motors
+  item({ id: 'itm_citymouse', name: 'Vroomfield Citymouse', category: 'vehicles', description: 'A sensible little runabout, upholstered in sensible gold.', price: penn(28_000), fame: 40, resaleBps: 6500, rarity: 'common', maxPerPlayer: 3, slot: 'ride', art: 'car' }),
+  item({ id: 'itm_limo', name: 'Chauffeurbot Stretch Limo', category: 'vehicles', description: 'Driven by a robot who calls everyone "sir", including the robot.', price: penn(180_000), fame: 260, resaleBps: 6800, rarity: 'uncommon', maxPerPlayer: 2, slot: 'ride', art: 'car' }),
+  item({ id: 'itm_v12', name: 'Torque Royale V12', category: 'vehicles', description: 'Twelve cylinders, two seats, zero luggage space. Perfect.', price: penn(850_000), fame: 980, resaleBps: 7200, rarity: 'rare', maxPerPlayer: 2, slot: 'ride', art: 'car' }),
+  item({ id: 'itm_parade', name: 'Armoured Parade Car', category: 'vehicles', description: 'For waving at crowds from behind ten centimetres of glass.', price: penn(1_100_000), fame: 1200, resaleBps: 7500, rarity: 'rare', maxPerPlayer: 1, slot: 'ride', art: 'car' }),
+  item({ id: 'itm_hypercar', name: 'Hypercar "Bullion"', category: 'vehicles', description: 'Solid-gold panels. Top speed limited mostly by its own weight.', price: penn(2_400_000), fame: 2600, resaleBps: 7000, rarity: 'legendary', maxPerPlayer: 1, slot: 'ride', art: 'car' }),
+  item({ id: 'itm_tourer', name: '1931 Lion Tourer', category: 'vehicles', description: 'One of three ever built. The other two are in museums, sulking.', price: penn(3_800_000), fame: 3600, resaleBps: 8800, rarity: 'legendary', maxPerPlayer: 1, slot: 'ride', art: 'car' }),
+  // ---- Marina
+  item({ id: 'itm_dinghy', name: 'Inflatable Gold Dinghy', category: 'yachts', description: 'Technically a yacht. Spiritually a pool toy.', price: penn(9_000), fame: 18, resaleBps: 4000, rarity: 'common', maxPerPlayer: 3, slot: null, art: 'yacht' }),
+  item({ id: 'itm_catamaran', name: 'Racing Catamaran', category: 'yachts', description: 'Two hulls, one ego. Wins every regatta it enters, eventually.', price: penn(320_000), fame: 420, resaleBps: 7000, rarity: 'uncommon', maxPerPlayer: 2, slot: null, art: 'yacht' }),
+  item({ id: 'itm_partybus', name: 'Amphibious Party Bus', category: 'yachts', description: 'Drives into the harbour without slowing down. Deliberately.', price: penn(560_000), fame: 640, resaleBps: 6500, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'yacht' }),
+  item({ id: 'itm_nightclub', name: 'Floating Nightclub', category: 'yachts', description: 'Three decks, two DJs and a bouncer who also captains the ship.', price: penn(2_600_000), fame: 2400, resaleBps: 7200, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'yacht' }),
+  item({ id: 'itm_gigayacht', name: 'Gigayacht "Quarterly Results"', category: 'yachts', description: 'So large it has its own weather and a small parliament.', price: penn(18_000_000), fame: 9000, resaleBps: 7500, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'yacht' }),
+  // ---- Jotbnb (property pays daily rent)
+  item({ id: 'itm_studio', name: 'Studio on Penn Street', category: 'property', description: 'Small, central and rented to a junior analyst who is never home.', price: penn(120_000), fame: 60, resaleBps: 8500, rarity: 'common', maxPerPlayer: 3, slot: 'home', art: 'penthouse', rentBpsPerDay: 30 }),
+  item({ id: 'itm_townhouse', name: 'Harbour Townhouse', category: 'property', description: 'Four storeys, a roof terrace and neighbours who own boats.', price: penn(480_000), fame: 300, resaleBps: 8500, rarity: 'uncommon', maxPerPlayer: 2, slot: 'home', art: 'penthouse', rentBpsPerDay: 32 }),
+  item({ id: 'itm_lighthouse', name: 'Lighthouse Retreat', category: 'property', description: 'Converted, heated, and still technically warning ships.', price: penn(850_000), fame: 520, resaleBps: 8500, rarity: 'rare', maxPerPlayer: 1, slot: 'home', art: 'castle', rentBpsPerDay: 30 }),
+  item({ id: 'itm_mansion', name: 'Marble Mansion', category: 'property', description: 'Forty rooms, sixty columns, one butler per column.', price: penn(3_500_000), fame: 1800, resaleBps: 8400, rarity: 'rare', maxPerPlayer: 1, slot: 'home', art: 'castle', rentBpsPerDay: 34 }),
+  item({ id: 'itm_airshiphotel', name: 'Airship Hotel', category: 'property', description: 'A boutique hotel moored above the skyline. Guests pay extra for "down".', price: penn(12_000_000), fame: 5200, resaleBps: 8200, rarity: 'legendary', maxPerPlayer: 1, slot: 'home', art: 'island', rentBpsPerDay: 40 }),
 ];
 
 export const CATALOG_BY_ID: Record<string, CatalogItem> = Object.fromEntries(CATALOG.map((i) => [i.id, i]));

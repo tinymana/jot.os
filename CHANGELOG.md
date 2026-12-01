@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.0] — 2026-12-01 — Jot Motors, Marina, Jotbnb · art pipeline
+### Added
+- **Three new store apps:** Jot Motors (cars), Marina (boats) and Jotbnb (property), with 16 new high-end items (catalogue 40 → 56) and each store's own look; Jotazon keeps everyday luxuries.
+- **Property pays rent** every market day (Jotbnb). Rent over a full round is always less than the resale discount (enforced by a test), so property is status with a cushion, never free money. Server pays rent once per market day (`jotos.pay_rent`).
+- **Art pipeline:** `docs/ART_LIST.md` lists 170 images with prompts (items, company logos, industry emblems, app icons, wallpapers, division badges, medals). Drop files into `src/assets/items|logos|apps/…` and the game uses them automatically.
+
 ## [0.10.0] — 2026-12-01 — Citizen companies
 ### Added
 - **Player-founded companies** (online): found a company for Ꞩ250,000 (Ꞩ50,000 registration fee + 20,000 founder shares at Ꞩ10.00), pick name, ticker, sector, industry, slogan and dividend policy. It lists on the Jottonia Exchange within a minute with a Times story, and every citizen can trade it (small-cap dynamics).

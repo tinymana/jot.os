@@ -1,4 +1,4 @@
-import { CATALOG_BY_ID } from './catalog';
+import { STORES, storeOf, CATALOG_BY_ID } from './catalog';
 import { nextId, rememberResult } from './ids';
 import { balanceOf, cashAccount, postTx, SYS } from './ledger';
 import { applyBps, type Minor } from './money';
@@ -47,7 +47,7 @@ export function buyItem(state: GameState, itemId: string, key: string, now: numb
   const instanceId = nextId(state, 'inv');
   const fame = fameForNextCopy(state, itemId);
   postTx(state.ledger, {
-    at: now, tick: state.market.tick, kind: 'purchase', ref: instanceId, memo: `Jotazon: ${item.name}`,
+    at: now, tick: state.market.tick, kind: 'purchase', ref: instanceId, memo: `${STORES[storeOf(item.category)].name}: ${item.name}`,
     entries: [{ account: acct, amount: -item.price }, { account: SYS.jotazon, amount: item.price }],
   });
   const inv: InventoryItem = {

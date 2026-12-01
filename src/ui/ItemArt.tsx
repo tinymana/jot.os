@@ -16,8 +16,19 @@ const RARITY: Record<CatalogItem['rarity'], [string, string]> = {
   legendary: ['#8a6a1f', '#3d2c08'],
 };
 
+/** Real item art dropped into src/assets/items/<id>.(png|webp|jpg) replaces the placeholder automatically (see docs/ART_LIST.md). */
+const ITEM_IMAGES: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob('../assets/items/*.{png,webp,jpg,jpeg}', { eager: true, import: 'default' }) as Record<string, string>)
+    .map(([path, url]) => [path.split('/').pop()!.replace(/\.[a-z]+$/, ''), url]),
+);
+
 export function ItemArt({ item, size = 72 }: { item: CatalogItem; size?: number }) {
   const [a, b] = RARITY[item.rarity];
+  const img = ITEM_IMAGES[item.id];
+  if (img) {
+    return <img src={img} alt="" aria-hidden="true" loading="lazy" decoding="async" width={size} height={size}
+      style={{ width: size, height: size, borderRadius: size * 0.24, objectFit: 'cover', flex: 'none', background: `radial-gradient(circle at 30% 20%, ${a}, ${b})` }} />;
+  }
   return (
     <span aria-hidden="true" style={{
       width: size, height: size, borderRadius: size * 0.24, display: 'inline-grid', placeItems: 'center', flex: 'none',

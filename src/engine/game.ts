@@ -120,6 +120,7 @@ function runTick(state: GameState, at: number, opts: { quiet?: boolean } = {}) {
       unlock(state, 'dividend', at);
       if (p.settings.notifyDividends) notify(state, { at, kind: 'dividend', title: 'Dividends received', body: `${formatPenn(total)} from ${parts.join(', ')}`, link: '/app/bank' });
     }
+    if (out.dayRolled) payRent(state, at, out.tick);
     if (out.tick % state.config.candleTicks === 0) sampleEquity(state, at);
     checkPriceAlerts(state, at);
     checkLimitOrders(state, at);
@@ -194,6 +195,20 @@ export function addPriceAlert(state: GameState, ticker: string, op: 'above' | 'b
   if (p.priceAlerts.length >= MAX_PRICE_ALERTS) return { ok: false, error: 'too_many' };
   p.priceAlerts.push({ id: nextId(state, 'al'), ticker, op, price, createdAt: now });
   return { ok: true };
+}
+
+/** Daily rent on owned property (Jotbnb). Rent over a round is always below the resale haircut, so property is never free money. */
+export function payRent(state: GameState, at: number, tick: number) {
+  const p = state.player;
+  if (!p) return;
+  let total = 0;
+  for (const inv of p.inventory) {
+    const bps = CATALOG_BY_ID[inv.itemId]?.rentBpsPerDay ?? 0;
+    if (bps > 0) total += Math.floor((inv.pricePaid * bps) / 10_000);
+  }
+  if (total <= 0) return;
+  postTx(state.ledger, { at, tick, kind: 'rent', memo: 'Jotbnb rent', entries: [{ account: SYS.tenants, amount: -total }, { account: cashAccount(p.id), amount: total }] });
+  if (p.settings.notifyDividends) notify(state, { at, kind: 'dividend', title: 'Rent collected', body: `${formatPenn(total)} from your properties`, link: '/app/jotbnb' });
 }
 
 export const MAX_LIMIT_ORDERS = 20;

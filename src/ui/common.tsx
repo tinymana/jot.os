@@ -76,7 +76,16 @@ export function timeAgo(ms: number, now: number): string {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-export function CompanyBadge({ ticker, color, size = 40 }: { ticker: string; color: string; size?: number }) {
+/** Company logos from src/assets/logos/<TICKER>.(png|webp) or industry emblems from src/assets/logos/industry/<slug>.png (docs/ART_LIST.md). */
+const LOGOS: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob('../assets/logos/**/*.{png,webp,jpg,jpeg}', { eager: true, import: 'default' }) as Record<string, string>)
+    .map(([path, url]) => [path.replace(/^.*assets\/logos\//, '').replace(/\.[a-z]+$/, ''), url]),
+);
+export const industrySlug = (name: string) => name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+export function CompanyBadge({ ticker, color, size = 40, industry }: { ticker: string; color: string; size?: number; industry?: string }) {
+  const logo = LOGOS[ticker] ?? (industry ? LOGOS[`industry/${industrySlug(industry)}`] : undefined);
+  if (logo) return <img src={logo} alt="" aria-hidden="true" loading="lazy" width={size} height={size} style={{ width: size, height: size, borderRadius: size * 0.28, objectFit: 'cover', flex: 'none' }} />;
   return (
     <span aria-hidden="true" style={{
       width: size, height: size, borderRadius: size * 0.28, flex: 'none', display: 'grid', placeItems: 'center',
