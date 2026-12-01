@@ -1,0 +1,1 @@
+import{j as t}from"./Icons-DuliePja.js";import{Storefront as o}from"./Jotazon-C2OrrMjx.js";import"./play-D-9XJqkD.js";import"./ItemArt-Dj7RIe-k.js";function e(r){return t.jsx(o,{...r,store:"marina"})}export{e as default};

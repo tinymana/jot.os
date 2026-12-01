@@ -1,0 +1,1 @@
+import{j as r}from"./Icons-DuliePja.js";import{Storefront as t}from"./Jotazon-C2OrrMjx.js";import"./play-D-9XJqkD.js";import"./ItemArt-Dj7RIe-k.js";function p(o){return r.jsx(t,{...o,store:"motors"})}export{p as default};

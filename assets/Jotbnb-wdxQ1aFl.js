@@ -1,0 +1,1 @@
+import{j as o}from"./Icons-DuliePja.js";import{Storefront as r}from"./Jotazon-C2OrrMjx.js";import"./play-D-9XJqkD.js";import"./ItemArt-Dj7RIe-k.js";function p(t){return o.jsx(r,{...t,store:"jotbnb"})}export{p as default};
