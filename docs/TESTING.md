@@ -20,3 +20,8 @@ Behind an HTTPS proxy, run with `NODE_USE_ENV_PROXY=1`; the script passes the pr
 ## Server-side checks (SQL)
 Destructive scenarios (dividends, news alerts, season rollover) are exercised inside a `do $$ … raise exception 'TEST_RESULT %' … $$` block
 so every change is rolled back. See ARCHITECTURE.md → Testing.
+
+## Mobile & browser compatibility
+- `npm run build && npm run e2e:mobile` runs the game on emulated iPhone SE, iPhone 14, iPhone 14 Pro Max, Pixel 7, Galaxy S9+ and iPad Mini (Chromium device emulation): no sideways scrolling, buttons on screen, swipe-to-unlock, passcode keypad, a real swipe-up purchase, every app. Screenshots in `screenshots/mobile/`.
+- It does **not** run Safari's WebKit engine or Firefox (only Chromium is installed here). Compatibility is handled in code: `100vh` fallbacks before `100dvh`, `-webkit-backdrop-filter`, fallbacks before `color-mix`, 16px form fields on touch screens (stops iOS zoom), `focus({ preventScroll })` for dialogs, safe-area insets, Vite's default browser target (Safari 14+, Chrome/Edge/Firefox from 2020+). A 15-minute check on a real iPhone (Safari) and Android (Chrome) is still recommended before inviting friends.
+- Home-screen install: Apple touch icon, web manifest and app-mode tags are included (Share → Add to Home Screen on iPhone; ⋮ → Install app / Add to Home screen on Android).

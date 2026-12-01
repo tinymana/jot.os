@@ -1,6 +1,12 @@
 # Changelog
 
-## [0.9.0] — 2026-12-01 — Limit orders
+## [0.9.0] — 2026-12-01 — Limit orders, mobile pass
+### Fixed (mobile & browsers)
+- Order ticket could open part-way down the screen when launched from the bottom of a stock page; it now always fills the app screen.
+- Home screen no longer squashes widgets on small phones (the Friends Beta card overlapped them); the dock stays pinned above the nav bar.
+- iOS Safari no longer zooms into text fields; fallbacks for older Safari/Firefox/Android (`100vh`, `-webkit-backdrop-filter`, `color-mix`).
+- Add to Home Screen: app icon, manifest and full-screen app mode on iPhone and Android.
+- New `npm run e2e:mobile` device sweep (6 devices).
 ### Added
 - **Limit and stop-loss orders** in Robin U: buy at or below a price, sell at or above, or a stop-loss that sells if the price falls to your level. Good until the round ends, up to 20 open, checked every market tick through the normal execution engine; a limit never fills worse than its price. Orders that trigger but can't fill (cash, shares, size) are cancelled with a notification. Open orders listed on the portfolio and stock pages with Cancel.
 - Server: `jotos.limit_orders`, `jotos_add_limit_order`, `jotos_cancel_limit_order`, `jotos_my_orders`, per-tick `check_limit_orders` (reuses the place-order logic via `jotos.execute_order`).

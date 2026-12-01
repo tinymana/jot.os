@@ -265,7 +265,8 @@ export function Shell() {
           const a = APP_BY_ID[id];
           const C = a.component!;
           return (
-            <section key={id} className="app-window" data-app={id} hidden={id !== activeId} aria-label={a.name}>
+            <section key={id} className="app-window" data-app={id} hidden={id !== activeId} aria-label={a.name}
+              onScroll={(e) => { if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0; }}>
               <Suspense fallback={<div className="empty" style={{ paddingTop: 140 }}>Opening {a.name}…</div>}>
                 <C sub={id === activeId ? seg.slice(2) : (lastSub.current[id] ?? [])} />
               </Suspense>

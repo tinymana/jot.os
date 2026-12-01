@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import {
   COMPANY_BY_TICKER, dayChange, formatPenn, formatPct, listedDefs, nextEarningsTick, ORDER_ERROR_TEXT,
   playerNetWorth, previewOrder, SECTOR_ORDER, SECTORS, TIERS, type CompanyDef, type Execution, type Sector, type Side, type Tier,
@@ -458,7 +459,7 @@ function StockDetail({ ticker }: { ticker: string }) {
       {tradeMenu && (
         <Sheet onClose={() => setTradeMenu(false)} label={`Trade ${ticker}`}>
           <div style={{ display: 'grid', gap: 10, ...robinTheme, ...tone(change >= 0) }}>
-            <button className="rh-cta" autoFocus onClick={() => { setTradeMenu(false); setSide('buy'); }}>Buy</button>
+            <button className="rh-cta" onClick={() => { setTradeMenu(false); setSide('buy'); }}>Buy</button>
             <button className="rh-cta ghost" onClick={() => { setTradeMenu(false); setSide('sell'); }}>Sell</button>
           </div>
         </Sheet>
@@ -524,7 +525,7 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    (dlg.current?.querySelector('[data-autofocus]') as HTMLElement | null)?.focus();
+    (dlg.current?.querySelector('[data-autofocus]') as HTMLElement | null)?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (step === 'review' && !done) setStep('edit'); else onClose(); } };
     window.addEventListener('keydown', onKey, true);
     return () => { window.removeEventListener('keydown', onKey, true); prev?.focus?.(); };
@@ -551,8 +552,9 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
     } finally { setBusy(false); }
   };
 
-  return (
-    <div className="rh-order" role="dialog" aria-modal="true" aria-label={done ? 'Order filled' : `${verb} ${ticker}`} ref={dlg} style={{ ...robinTheme, ...tone(side === 'buy') }}>
+  const host = typeof document !== 'undefined' ? document.querySelector('[data-app="robinu"]') : null;
+  const ticket = (
+    <div className="rh-order" role="dialog" aria-modal="true" aria-label={placed ? 'Order placed' : done ? 'Order filled' : `${verb} ${ticker}`} ref={dlg} style={{ ...robinTheme, ...tone(side === 'buy') }}>
       {placed ? (
         <div className="rh-order-body" style={{ display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0 24px' }}>
           <div>
@@ -652,6 +654,8 @@ function OrderSheet({ ticker, initialSide, onClose }: { ticker: string; initialS
       )}
     </div>
   );
+  // Rendered into the app window (not the scrolling page) so it always fills the screen.
+  return host ? createPortal(ticket, host) : ticket;
 }
 
 /** Swipe up (touch/mouse) or press Enter/Space (keyboard) to submit. */
