@@ -1,5 +1,5 @@
 import type { EconomyConfig } from './config';
-import { COMPANIES, COMPANY_BY_TICKER, SECTORS, UNIVERSE, type CompanyDef, type Sector } from './companies';
+import { COMPANIES, COMPANY_BY_TICKER, PLAYER_COMPANIES, playerCompaniesVersion, SECTORS, UNIVERSE, UNIVERSE_INDEX, type CompanyDef, type Sector } from './companies';
 import type { Minor } from './money';
 import { between, hash32, normal, pickIndex, STREAM, strKey, uniform } from './rng';
 import type { CompanyMarket, MarketEvent, MarketEventKind, MarketState, Regime } from './types';
@@ -36,13 +36,57 @@ function newCompanyMarket(c: CompanyDef, at: number): CompanyMarket {
 
 /** Companies currently listed in this market, in stable universe order. */
 export function listedDefs(market: MarketState): CompanyDef[] {
-  const n = Object.keys(market.companies).length;
+  const n = Object.keys(market.companies).length * 100_000 + playerCompaniesVersion.n;
   if (listedCache.market === market && listedCache.n === n) return listedCache.defs;
-  const defs = UNIVERSE.filter((c) => market.companies[c.ticker]);
+  const defs = [...UNIVERSE, ...PLAYER_COMPANIES].filter((c) => market.companies[c.ticker]);
   listedCache.market = market; listedCache.n = n; listedCache.defs = defs;
   return defs;
 }
 const listedCache: { market: MarketState | null; n: number; defs: CompanyDef[] } = { market: null, n: -1, defs: [] };
+
+/** Make sure registered player companies are listed and unregistered ones are gone. Returns IPO events and delisted tickers. */
+export function syncPlayerCompanies(market: MarketState): { events: MarketEvent[]; removed: string[] } {
+  const events: MarketEvent[] = [];
+  const removed: string[] = [];
+  const wanted = new Set(PLAYER_COMPANIES.map((d) => d.ticker));
+  for (const t of Object.keys(market.companies)) {
+    if (UNIVERSE_INDEX[t] === undefined && !wanted.has(t)) { delete market.companies[t]; removed.push(t); }
+  }
+  for (const d of PLAYER_COMPANIES) {
+    if (market.companies[d.ticker]) continue;
+    market.companies[d.ticker] = newCompanyMarket(d, market.lastTickAt);
+    events.push({ id: `ipo_${d.ticker}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: 'ipo', ticker: d.ticker, impact: 0, data: { price: d.refPrice, founder: d.founder?.name ?? '' } });
+  }
+  listedCache.market = null;
+  return { events, removed };
+}
+
+/**
+ * A founder's product announcement. The outcome comes from the secret seed (55% launch, 45% flop), so the
+ * founder can't know it in advance; on average it costs more than it moves the price.
+ */
+export function founderAnnouncement(market: MarketState, seed: number, actionId: string): MarketEvent | null {
+  const cm = market.companies[actionId.split(':')[0]];
+  const ticker = actionId.split(':')[0];
+  if (!cm) return null;
+  const key = strKey(actionId);
+  const good = uniform(seed, STREAM.eventKind, market.tick, key, 91) < 0.55;
+  const impact = good ? between(seed, 0.02, 0.08, STREAM.eventSize, market.tick, key, 92) : -between(seed, 0.02, 0.07, STREAM.eventSize, market.tick, key, 93);
+  cm.fundamental += impact;
+  return { id: `fa_${key.toString(36)}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: good ? 'product_launch' : 'product_flop', ticker, impact, data: { founder: 1 } };
+}
+
+/** Player companies whose price has sunk to the floor go bankrupt and are delisted (shares become worthless). */
+export function bankruptPlayerCompanies(market: MarketState, config: EconomyConfig): MarketEvent[] {
+  const out: MarketEvent[] = [];
+  for (const d of PLAYER_COMPANIES) {
+    const cm = market.companies[d.ticker];
+    if (cm && cm.price <= config.minPrice) {
+      out.push({ id: `bk_${d.ticker}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: 'bankruptcy', ticker: d.ticker, impact: -1, data: { founder: d.founder?.name ?? '' } });
+    }
+  }
+  return out;
+}
 
 /** IPOs larger than this become a single "listing wave" story instead of one article each. */
 const IPO_WAVE = 6;

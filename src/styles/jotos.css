@@ -524,3 +524,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { -webkit-tap-highlight-color: transparent; }
 /* iOS Safari zooms into inputs smaller than 16px; keep form fields at 16px+ on touch devices */
 @media (pointer: coarse) { input, select, textarea { font-size: max(16px, 1em); } }
+.rh-text { background: #1c1c1f; color: #fff; border: 0; border-radius: 10px; padding: 9px 12px; font: inherit; width: 58%; text-align: right; }
+.rh-text:focus-visible { outline: 2px solid var(--rh); }
+.rh-chips button.on, .rh-chips button[aria-checked="true"] { background: var(--rh); color: #000; }
+.rh-founder { display: inline-block; margin-top: 6px; font-size: 0.82em; color: var(--rh); border: 1px solid var(--rh); border-radius: 999px; padding: 3px 10px; }

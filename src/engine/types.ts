@@ -1,6 +1,6 @@
 import type { EconomyConfig } from './config';
 import type { Minor } from './money';
-import type { Sector } from './companies';
+import type { PlayerCompanyRow, Sector } from './companies';
 
 export type Regime = 'calm' | 'bull' | 'bear' | 'volatile';
 
@@ -38,7 +38,7 @@ export type MarketEventKind =
   | 'analyst_upgrade' | 'analyst_downgrade'
   | 'rumor' | 'rumor_confirmed' | 'rumor_denied'
   | 'sector_boom' | 'supply_disruption'
-  | 'macro_rate_cut' | 'macro_rate_hike' | 'macro_gdp_beat' | 'macro_gdp_miss' | 'macro_gold_rush' | 'macro_tax_hike' | 'ipo' | 'listing_wave'
+  | 'macro_rate_cut' | 'macro_rate_hike' | 'macro_gdp_beat' | 'macro_gdp_miss' | 'macro_gold_rush' | 'macro_tax_hike' | 'ipo' | 'listing_wave' | 'bankruptcy'
   | 'regime_change' | 'dividend' | 'circuit_halt' | 'daily_brief' | 'season_awards' | 'round_notice';
 
 export interface MarketEvent {
@@ -291,6 +291,8 @@ export interface RemoteData {
   serverOffsetMs: number;
   leagues?: League[];
   division?: Division;
+  /** Player-founded companies listed this round (online). */
+  playerCompanies?: (PlayerCompanyRow & { lastLaunchTick: number | null; isMine: boolean })[];
   awards?: SeasonAwards[];
   allTime?: { rows: AllTimeRow[]; me: AllTimeRow | null };
 }

@@ -816,6 +816,51 @@ var TAGLINES = [
   "Small company, big ambitions, bigger office.",
   "Trusted by citizens who read the small print."
 ];
+var FOUNDING = {
+  /** Registration fee (destroyed). */
+  fee: penn(5e4),
+  /** Founder's opening stake, converted into shares at the IPO price. */
+  stake: penn(2e5),
+  ipoPrice: penn(10),
+  /** Founder "announce a product" cost (destroyed) and cooldown in market days. */
+  launchCost: penn(2e4),
+  launchCooldownDays: 1,
+  maxPerRound: 50,
+  sharesOutstanding: 2e7
+};
+function playerCompanyDef(r) {
+  const s = SECTORS[r.sector];
+  const ind = INDUSTRIES.find((d) => d.sector === r.sector && d.name === r.industry) ?? INDUSTRIES.find((d) => d.sector === r.sector);
+  const key = hash32(SALT, 77, ...Array.from(r.ticker).map((c) => c.charCodeAt(0)));
+  const k = (n) => hash32(key, n) / 4294967296;
+  const vol = s.vol[0] + (s.vol[1] - s.vol[0]) * k(1);
+  return {
+    id: `pc_${r.ticker.toLowerCase()}`,
+    ticker: r.ticker,
+    name: r.name,
+    sector: r.sector,
+    industry: ind.name,
+    tier: "small",
+    tagline: r.tagline || `Founded by ${r.founderName}.`,
+    profile: `${r.name} is a citizen-founded ${ind.name.toLowerCase()} company, incorporated this round by ${r.founderName}. ${ind.blurbs[0]}`,
+    ceo: r.founderName,
+    founded: r.foundedYear,
+    sharesOutstanding: FOUNDING.sharesOutstanding,
+    refPrice: FOUNDING.ipoPrice,
+    volPerDay: Math.round(vol * 1.4 * 1e4) / 1e4,
+    beta: Math.round((s.beta[0] + (s.beta[1] - s.beta[0]) * k(2)) * 100) / 100,
+    driftPerDay: 2e-4,
+    dividendPerDay: r.dividend === "high" ? 1e-3 : r.dividend === "low" ? 5e-4 : 0,
+    liquidityDepth: penn(3e6),
+    color: s.color,
+    products: [0, 1, 2].map((n) => ind.products[(key + n) % ind.products.length]),
+    fundamentals: { eps: Math.round(FOUNDING.ipoPrice / 25), revenue: penn(4e7), netMargin: 0.08, debtToEquity: 0.2 },
+    eventRate: 0.5,
+    earningsEveryDays: 7,
+    player: true,
+    founder: { id: r.founderId, name: r.founderName }
+  };
+}
 
 // src/engine/companies.ts
 var HAND_MADE = [
@@ -1327,6 +1372,18 @@ var COMPANY_BY_TICKER = Object.fromEntries(
   UNIVERSE.map((c) => [c.ticker, c])
 );
 var UNIVERSE_INDEX = Object.fromEntries(UNIVERSE.map((c, i) => [c.ticker, i]));
+var PLAYER_COMPANIES = [];
+var playerCompaniesVersion = { n: 0 };
+function registerPlayerCompanies(defs) {
+  for (const d of PLAYER_COMPANIES) if (COMPANY_BY_TICKER[d.ticker] === d) delete COMPANY_BY_TICKER[d.ticker];
+  PLAYER_COMPANIES.length = 0;
+  playerCompaniesVersion.n++;
+  for (const d of defs) {
+    if (UNIVERSE_INDEX[d.ticker] !== void 0) continue;
+    PLAYER_COMPANIES.push(d);
+    COMPANY_BY_TICKER[d.ticker] = d;
+  }
+}
 
 // src/engine/market.ts
 var REGIMES = {
@@ -1356,15 +1413,53 @@ function newCompanyMarket(c, at) {
   };
 }
 function listedDefs(market) {
-  const n = Object.keys(market.companies).length;
+  const n = Object.keys(market.companies).length * 1e5 + playerCompaniesVersion.n;
   if (listedCache.market === market && listedCache.n === n) return listedCache.defs;
-  const defs = UNIVERSE.filter((c) => market.companies[c.ticker]);
+  const defs = [...UNIVERSE, ...PLAYER_COMPANIES].filter((c) => market.companies[c.ticker]);
   listedCache.market = market;
   listedCache.n = n;
   listedCache.defs = defs;
   return defs;
 }
 var listedCache = { market: null, n: -1, defs: [] };
+function syncPlayerCompanies(market) {
+  const events = [];
+  const removed = [];
+  const wanted = new Set(PLAYER_COMPANIES.map((d) => d.ticker));
+  for (const t of Object.keys(market.companies)) {
+    if (UNIVERSE_INDEX[t] === void 0 && !wanted.has(t)) {
+      delete market.companies[t];
+      removed.push(t);
+    }
+  }
+  for (const d of PLAYER_COMPANIES) {
+    if (market.companies[d.ticker]) continue;
+    market.companies[d.ticker] = newCompanyMarket(d, market.lastTickAt);
+    events.push({ id: `ipo_${d.ticker}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: "ipo", ticker: d.ticker, impact: 0, data: { price: d.refPrice, founder: d.founder?.name ?? "" } });
+  }
+  listedCache.market = null;
+  return { events, removed };
+}
+function founderAnnouncement(market, seed, actionId) {
+  const cm = market.companies[actionId.split(":")[0]];
+  const ticker = actionId.split(":")[0];
+  if (!cm) return null;
+  const key = strKey(actionId);
+  const good = uniform(seed, STREAM.eventKind, market.tick, key, 91) < 0.55;
+  const impact = good ? between(seed, 0.02, 0.08, STREAM.eventSize, market.tick, key, 92) : -between(seed, 0.02, 0.07, STREAM.eventSize, market.tick, key, 93);
+  cm.fundamental += impact;
+  return { id: `fa_${key.toString(36)}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: good ? "product_launch" : "product_flop", ticker, impact, data: { founder: 1 } };
+}
+function bankruptPlayerCompanies(market, config) {
+  const out = [];
+  for (const d of PLAYER_COMPANIES) {
+    const cm = market.companies[d.ticker];
+    if (cm && cm.price <= config.minPrice) {
+      out.push({ id: `bk_${d.ticker}_${market.tick}`, tick: market.tick, at: market.lastTickAt, kind: "bankruptcy", ticker: d.ticker, impact: -1, data: { founder: d.founder?.name ?? "" } });
+    }
+  }
+  return out;
+}
 var IPO_WAVE = 6;
 function createMarket(startAt, universeSize = COMPANIES.length) {
   const companies = {};
@@ -1689,9 +1784,17 @@ var COMPANY_TPL = {
   ipo: [
     { h: "{name} ({ticker}) lists on the Jottonia Exchange", d: "Shares open at {price} as Penn Street welcomes a new listing.", b: ["{name} began trading today under the ticker {ticker}, opening at {price} a share.", 'CEO {ceo} rang the opening bell, promising investors "{tagline}"', "New listings have no trading history yet. Prices can move sharply in the first days."] }
   ],
+  bankruptcy: [
+    { h: "{name} ({ticker}) goes bust", d: "The citizen-founded company is delisted; its shares are now worthless.", b: ["After its share price sank to the Exchange floor, {name} has been declared bankrupt and removed from the Jottonia Exchange.", "Founder {ceo} was unavailable for comment. Shareholders were left holding certificates suitable for framing."] }
+  ],
   circuit_halt: [
     { h: "Trading halted in {ticker} after sharp move", d: "Circuit breaker pauses trading briefly.", b: ["The Jottonia Exchange paused trading in {name} ({ticker}) after a rapid price move.", "Trading is expected to resume shortly. Orders cannot be placed during a halt."] }
   ]
+};
+var PLAYER_IPO = { h: "Citizen {ceo} lists {name} ({ticker}) on the Exchange", d: "A new citizen-founded company opens at {price} a share.", b: ["{ceo} has incorporated {name}, a {industry} company, and listed it on the Jottonia Exchange at {price} a share.", "Founders hold the first block of shares. Citizen companies are small, thinly traded and can move fast \u2014 or go bust.", "Like everything in Jottonia, the company closes when the round ends."] };
+var FOUNDER_TPL = {
+  product_launch: { h: "{name} founder unveils {product} \u2014 and it's a hit", d: "{ticker} jumps after a well-received announcement.", b: ["Founder {ceo} took the stage to announce {product}. Early reviews are glowing.", "Shares of {name} rose on the news."] },
+  product_flop: { h: "{name} founder's big reveal falls flat", d: "{ticker} slides as {product} disappoints.", b: ["Founder {ceo} announced {product} to a room that went very quiet.", "Shares of {name} fell as investors digested the reaction."] }
 };
 var RUMOR_UP = ["a takeover bid", "a record-breaking order", "a secret celebrity endorsement", "a breakthrough in {product}"];
 var RUMOR_DOWN = ["a product recall", "an accounting probe", "the CEO's imminent resignation", "delays to {product}"];
@@ -1719,13 +1822,13 @@ function articleFor(e, seed, market, config) {
     const c = COMPANY_BY_TICKER[e.ticker];
     const tpls = COMPANY_TPL[e.kind];
     if (!tpls) return null;
-    const t = pick(seed, tpls, k);
+    const t = c.player && e.kind === "ipo" ? PLAYER_IPO : c.player && e.data?.founder && FOUNDER_TPL[e.kind] ? FOUNDER_TPL[e.kind] : pick(seed, tpls, k);
     const product = pick(seed, c.products, k, 2);
     const rumorKey = e.relatesTo ? strKey(e.relatesTo) : k;
     const up = (e.data?.direction ?? "up") === "up";
     const rumor = fill(pick(seed, up ? RUMOR_UP : RUMOR_DOWN, rumorKey, 3), { product: pick(seed, c.products, rumorKey, 2) });
-    const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor, tagline: c.tagline.replace(/\.$/, ""), price: formatPenn(Number(e.data?.price ?? c.refPrice)) };
-    const label = e.kind === "rumor" ? "rumor" : e.kind === "rumor_denied" ? "denied" : e.kind === "circuit_halt" || e.kind === "ipo" ? "notice" : "confirmed";
+    const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor, industry: c.industry.toLowerCase(), tagline: c.tagline.replace(/\.$/, ""), price: formatPenn(Number(e.data?.price ?? c.refPrice)) };
+    const label = e.kind === "rumor" ? "rumor" : e.kind === "rumor_denied" ? "denied" : e.kind === "circuit_halt" || e.kind === "ipo" || e.kind === "bankruptcy" ? "notice" : "confirmed";
     const body = t.b.map((b) => fill(b, v));
     if (e.kind.startsWith("earnings") && typeof e.data?.eps === "number" && typeof e.data?.expected === "number") {
       const eps = Number(e.data.eps), exp = Number(e.data.expected);
@@ -1740,7 +1843,7 @@ function articleFor(e, seed, market, config) {
       dek: fill(t.d, v),
       body,
       tickers: [c.ticker],
-      major: big ? Math.abs(e.impact) >= 0.05 || e.kind === "scandal" || e.kind.startsWith("earnings") || e.kind === "circuit_halt" || e.kind === "ipo" : Math.abs(e.impact) >= 0.09 || e.kind === "scandal"
+      major: big ? Math.abs(e.impact) >= 0.05 || e.kind === "scandal" || e.kind.startsWith("earnings") || e.kind === "circuit_halt" || e.kind === "ipo" : Math.abs(e.impact) >= 0.09 || e.kind === "scandal" || !!c.player && (e.kind === "ipo" || e.kind === "bankruptcy" || !!e.data?.founder)
     };
   }
   if (e.sector && (e.kind === "sector_boom" || e.kind === "supply_disruption")) {
@@ -1996,6 +2099,21 @@ function buildStep(load, nowMs = load.nowMs) {
     const a = articleFor(e, seed, market, config);
     if (a) ipoNews.push(a);
   }
+  registerPlayerCompanies((load.playerCompanies ?? []).map(playerCompanyDef));
+  const sync = syncPlayerCompanies(market);
+  const delisted = [...sync.removed];
+  for (const e of sync.events) {
+    const a = articleFor(e, seed, market, config);
+    if (a) ipoNews.push(a);
+  }
+  const appliedActions = [];
+  for (const act of load.companyActions ?? []) {
+    appliedActions.push(act.id);
+    if (act.action !== "launch" || !market.companies[act.ticker]) continue;
+    const e = founderAnnouncement(market, seed, `${act.ticker}:${act.id}`);
+    const a = e && articleFor(e, seed, market, config);
+    if (a) ipoNews.push(a);
+  }
   for (const [ticker, flow] of Object.entries(load.pressure ?? {})) {
     if (flow && COMPANY_BY_TICKER[ticker]) applyOrderPressure(market, config, ticker, flow > 0 ? "buy" : "sell", Math.abs(Number(flow)));
   }
@@ -2032,6 +2150,14 @@ function buildStep(load, nowMs = load.nowMs) {
     }
     if (out.tick % config.candleTicks === 0) sampleEquity = true;
   }
+  for (const e of bankruptPlayerCompanies(market, config)) {
+    const a = articleFor(e, seed, market, config);
+    if (a) news.push(a);
+    if (e.ticker) {
+      delete market.companies[e.ticker];
+      delisted.push(e.ticker);
+    }
+  }
   if (!rollover && ticks.length === 0 && nowMs >= season.endMs) rollover = seasonFor(season.endMs, config);
   if (ticks.length === 0 && !rollover) return null;
   return {
@@ -2046,7 +2172,9 @@ function buildStep(load, nowMs = load.nowMs) {
     news: news.slice(-150),
     dividends,
     sampleEquity,
-    rollover
+    rollover,
+    appliedActions,
+    delisted
   };
 }
 

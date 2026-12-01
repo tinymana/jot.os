@@ -57,9 +57,18 @@ const COMPANY_TPL: Partial<Record<MarketEvent['kind'], Tpl[]>> = {
   ipo: [
     { h: '{name} ({ticker}) lists on the Jottonia Exchange', d: 'Shares open at {price} as Penn Street welcomes a new listing.', b: ['{name} began trading today under the ticker {ticker}, opening at {price} a share.', 'CEO {ceo} rang the opening bell, promising investors "{tagline}"', 'New listings have no trading history yet. Prices can move sharply in the first days.'] },
   ],
+  bankruptcy: [
+    { h: '{name} ({ticker}) goes bust', d: 'The citizen-founded company is delisted; its shares are now worthless.', b: ['After its share price sank to the Exchange floor, {name} has been declared bankrupt and removed from the Jottonia Exchange.', 'Founder {ceo} was unavailable for comment. Shareholders were left holding certificates suitable for framing.'] },
+  ],
   circuit_halt: [
     { h: 'Trading halted in {ticker} after sharp move', d: 'Circuit breaker pauses trading briefly.', b: ['The Jottonia Exchange paused trading in {name} ({ticker}) after a rapid price move.', 'Trading is expected to resume shortly. Orders cannot be placed during a halt.'] },
   ],
+};
+
+const PLAYER_IPO: Tpl = { h: 'Citizen {ceo} lists {name} ({ticker}) on the Exchange', d: 'A new citizen-founded company opens at {price} a share.', b: ['{ceo} has incorporated {name}, a {industry} company, and listed it on the Jottonia Exchange at {price} a share.', 'Founders hold the first block of shares. Citizen companies are small, thinly traded and can move fast — or go bust.', 'Like everything in Jottonia, the company closes when the round ends.'] };
+const FOUNDER_TPL: Partial<Record<MarketEvent['kind'], Tpl>> = {
+  product_launch: { h: '{name} founder unveils {product} — and it\'s a hit', d: '{ticker} jumps after a well-received announcement.', b: ['Founder {ceo} took the stage to announce {product}. Early reviews are glowing.', 'Shares of {name} rose on the news.'] },
+  product_flop: { h: '{name} founder\'s big reveal falls flat', d: '{ticker} slides as {product} disappoints.', b: ['Founder {ceo} announced {product} to a room that went very quiet.', 'Shares of {name} fell as investors digested the reaction.'] },
 };
 
 const RUMOR_UP = ['a takeover bid', 'a record-breaking order', 'a secret celebrity endorsement', 'a breakthrough in {product}'];
@@ -94,13 +103,13 @@ export function articleFor(
     const c = COMPANY_BY_TICKER[e.ticker];
     const tpls = COMPANY_TPL[e.kind];
     if (!tpls) return null;
-    const t = pick(seed, tpls, k);
+    const t = c.player && e.kind === 'ipo' ? PLAYER_IPO : c.player && e.data?.founder && FOUNDER_TPL[e.kind] ? FOUNDER_TPL[e.kind]! : pick(seed, tpls, k);
     const product = pick(seed, c.products, k, 2);
     const rumorKey = e.relatesTo ? strKey(e.relatesTo) : k;
     const up = (e.data?.direction ?? 'up') === 'up';
     const rumor = fill(pick(seed, up ? RUMOR_UP : RUMOR_DOWN, rumorKey, 3), { product: pick(seed, c.products, rumorKey, 2) });
-    const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor, tagline: c.tagline.replace(/\.$/, ''), price: formatPenn(Number(e.data?.price ?? c.refPrice)) };
-    const label: NewsLabel = e.kind === 'rumor' ? 'rumor' : e.kind === 'rumor_denied' ? 'denied' : e.kind === 'circuit_halt' || e.kind === 'ipo' ? 'notice' : 'confirmed';
+    const v = { name: c.name, ticker: c.ticker, ceo: c.ceo, product, rumor, industry: c.industry.toLowerCase(), tagline: c.tagline.replace(/\.$/, ''), price: formatPenn(Number(e.data?.price ?? c.refPrice)) };
+    const label: NewsLabel = e.kind === 'rumor' ? 'rumor' : e.kind === 'rumor_denied' ? 'denied' : e.kind === 'circuit_halt' || e.kind === 'ipo' || e.kind === 'bankruptcy' ? 'notice' : 'confirmed';
     const body = t.b.map((b) => fill(b, v));
     if (e.kind.startsWith('earnings') && typeof e.data?.eps === 'number' && typeof e.data?.expected === 'number') {
       const eps = Number(e.data.eps), exp = Number(e.data.expected);
@@ -112,7 +121,7 @@ export function articleFor(
       headline: fill(t.h, v), dek: fill(t.d, v), body, tickers: [c.ticker],
       major: big
         ? Math.abs(e.impact) >= 0.05 || e.kind === 'scandal' || e.kind.startsWith('earnings') || e.kind === 'circuit_halt' || e.kind === 'ipo'
-        : Math.abs(e.impact) >= 0.09 || e.kind === 'scandal',
+        : Math.abs(e.impact) >= 0.09 || e.kind === 'scandal' || (!!c.player && (e.kind === 'ipo' || e.kind === 'bankruptcy' || !!e.data?.founder)),
     };
   }
 

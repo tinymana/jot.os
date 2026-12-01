@@ -384,3 +384,46 @@ const TAGLINES = [
   'Small company, big ambitions, bigger office.',
   'Trusted by citizens who read the small print.',
 ];
+
+// ------------------------------------------------------------------ player-founded companies
+
+export const FOUNDING = {
+  /** Registration fee (destroyed). */
+  fee: penn(50_000),
+  /** Founder's opening stake, converted into shares at the IPO price. */
+  stake: penn(200_000),
+  ipoPrice: penn(10),
+  /** Founder "announce a product" cost (destroyed) and cooldown in market days. */
+  launchCost: penn(20_000),
+  launchCooldownDays: 1,
+  maxPerRound: 50,
+  sharesOutstanding: 20_000_000,
+} as const;
+
+export type DividendPolicy = 'none' | 'low' | 'high';
+
+export interface PlayerCompanyRow {
+  ticker: string; name: string; sector: Sector; industry: string; tagline: string;
+  founderId: string; founderName: string; dividend: DividendPolicy; foundedYear: number;
+}
+
+/** Deterministic company definition for a player-founded company (identical on server and client). */
+export function playerCompanyDef(r: PlayerCompanyRow): GeneratedCompany & { player: true; founder: { id: string; name: string } } {
+  const s = SECTORS[r.sector];
+  const ind = INDUSTRIES.find((d) => d.sector === r.sector && d.name === r.industry) ?? INDUSTRIES.find((d) => d.sector === r.sector)!;
+  const key = hash32(SALT, 77, ...Array.from(r.ticker).map((c) => c.charCodeAt(0)));
+  const k = (n: number) => hash32(key, n) / 4294967296;
+  const vol = s.vol[0] + (s.vol[1] - s.vol[0]) * k(1);
+  return {
+    id: `pc_${r.ticker.toLowerCase()}`, ticker: r.ticker, name: r.name, sector: r.sector, industry: ind.name, tier: 'small',
+    tagline: r.tagline || `Founded by ${r.founderName}.`,
+    profile: `${r.name} is a citizen-founded ${ind.name.toLowerCase()} company, incorporated this round by ${r.founderName}. ${ind.blurbs[0]}`,
+    ceo: r.founderName, founded: r.foundedYear, sharesOutstanding: FOUNDING.sharesOutstanding, refPrice: FOUNDING.ipoPrice,
+    volPerDay: Math.round(vol * 1.4 * 10000) / 10000, beta: Math.round((s.beta[0] + (s.beta[1] - s.beta[0]) * k(2)) * 100) / 100,
+    driftPerDay: 0.0002, dividendPerDay: r.dividend === 'high' ? 0.001 : r.dividend === 'low' ? 0.0005 : 0,
+    liquidityDepth: penn(3_000_000), color: s.color,
+    products: [0, 1, 2].map((n) => ind.products[(key + n) % ind.products.length]),
+    fundamentals: { eps: Math.round(FOUNDING.ipoPrice / 25), revenue: penn(40_000_000), netMargin: 0.08, debtToEquity: 0.2 },
+    eventRate: 0.5, earningsEveryDays: 7, player: true, founder: { id: r.founderId, name: r.founderName },
+  };
+}

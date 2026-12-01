@@ -4,8 +4,8 @@
  * which pg_cron triggers every minute. Uses exactly the same engine as the local demo.
  */
 import { DEFAULT_CONFIG, type EconomyConfig } from '../engine/config';
-import { COMPANY_BY_TICKER } from '../engine/companies';
-import { applyOrderPressure, createMarket, listedDefs, ensureCompanies, getQuote, nextEarningsTick, spreadBpsFor, stepMarket } from '../engine/market';
+import { COMPANY_BY_TICKER, playerCompanyDef, registerPlayerCompanies, type PlayerCompanyRow } from '../engine/companies';
+import { applyOrderPressure, bankruptPlayerCompanies, createMarket, founderAnnouncement, listedDefs, syncPlayerCompanies, ensureCompanies, getQuote, nextEarningsTick, spreadBpsFor, stepMarket } from '../engine/market';
 import { articleFor } from '../engine/news';
 import { seasonFor } from '../engine/season';
 import type { Candle, MarketState, NewsArticle, SeasonInfo } from '../engine/types';
@@ -27,6 +27,10 @@ export interface WorkerLoad {
   season?: SeasonInfo;
   /** Signed mid-notional executed by citizens during the current tick, per ticker. */
   pressure?: Record<string, number>;
+  /** Player-founded companies listed this round. */
+  playerCompanies?: PlayerCompanyRow[];
+  /** Founder announcements waiting to be applied. */
+  companyActions?: { id: string; ticker: string; action: 'launch' }[];
 }
 
 type TickRow = [string, number, number, number]; // ticker, tick, at, price
@@ -55,6 +59,10 @@ export interface StepPayload extends MarketPayload {
   dividends: { tick: number; ticker: string; perShare: number }[];
   sampleEquity: boolean;
   rollover?: SeasonInfo;
+  /** Founder actions applied in this run (server marks them done). */
+  appliedActions?: string[];
+  /** Tickers removed from the market (bankrupt or closed player companies). */
+  delisted?: string[];
 }
 
 export function trimMarket(m: MarketState): MarketState {
@@ -132,6 +140,23 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
     if (a) ipoNews.push(a);
   }
 
+  // Player-founded companies: list new ones, drop ones that closed, apply founder announcements.
+  registerPlayerCompanies((load.playerCompanies ?? []).map(playerCompanyDef));
+  const sync = syncPlayerCompanies(market);
+  const delisted: string[] = [...sync.removed];
+  for (const e of sync.events) {
+    const a = articleFor(e, seed, market, config);
+    if (a) ipoNews.push(a);
+  }
+  const appliedActions: string[] = [];
+  for (const act of load.companyActions ?? []) {
+    appliedActions.push(act.id);
+    if (act.action !== 'launch' || !market.companies[act.ticker]) continue;
+    const e = founderAnnouncement(market, seed, `${act.ticker}:${act.id}`);
+    const a = e && articleFor(e, seed, market, config);
+    if (a) ipoNews.push(a);
+  }
+
   // Aggregate citizen order flow from the tick that is closing becomes bounded, decaying impact.
   for (const [ticker, flow] of Object.entries(load.pressure ?? {})) {
     if (flow && COMPANY_BY_TICKER[ticker]) applyOrderPressure(market, config, ticker, flow > 0 ? 'buy' : 'sell', Math.abs(Number(flow)));
@@ -168,6 +193,11 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
     }
     if (out.tick % config.candleTicks === 0) sampleEquity = true;
   }
+  for (const e of bankruptPlayerCompanies(market, config)) {
+    const a = articleFor(e, seed, market, config);
+    if (a) news.push(a);
+    if (e.ticker) { delete market.companies[e.ticker]; delisted.push(e.ticker); }
+  }
   if (!rollover && ticks.length === 0 && nowMs >= season.endMs) rollover = seasonFor(season.endMs, config);
   if (ticks.length === 0 && !rollover) return null;
 
@@ -175,5 +205,6 @@ export function buildStep(load: WorkerLoad, nowMs: number = load.nowMs): StepPay
     fromTick, toTick: market.tick, lastTickAt: market.lastTickAt,
     market: trimMarket(market), earnings: earningsFor(seed, config, market), quotes: quotesFor(market),
     ticks, candles: [...touched.values()], news: news.slice(-150), dividends, sampleEquity, rollover,
+    appliedActions, delisted,
   };
 }

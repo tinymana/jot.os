@@ -3,7 +3,7 @@ import { penn, type Minor } from './money';
 import { fundamentalsFor, generateUniverse, type Fundamentals, type Sector, type Tier } from './universe';
 import { strKey } from './rng';
 
-export { SECTORS, SECTOR_ORDER, TIERS, INDUSTRIES, LEGACY_SECTION, type Sector, type Tier, type Fundamentals } from './universe';
+export { SECTORS, SECTOR_ORDER, TIERS, INDUSTRIES, LEGACY_SECTION, FOUNDING, playerCompanyDef, type Sector, type Tier, type Fundamentals, type DividendPolicy, type PlayerCompanyRow } from './universe';
 
 export interface CompanyDef {
   /** Stable id; never reuse. */
@@ -41,6 +41,9 @@ export interface CompanyDef {
   eventRate: number;
   /** Days between scheduled earnings reports. */
   earningsEveryDays: number;
+  /** Player-founded company (online rounds only). */
+  player?: boolean;
+  founder?: { id: string; name: string };
 }
 
 type HandMade = Omit<CompanyDef, 'industry' | 'tier' | 'fundamentals' | 'eventRate' | 'earningsEveryDays'>;
@@ -284,3 +287,20 @@ export const COMPANY_BY_TICKER: Record<string, CompanyDef> = Object.fromEntries(
 );
 
 export const UNIVERSE_INDEX: Record<string, number> = Object.fromEntries(UNIVERSE.map((c, i) => [c.ticker, i]));
+
+/** Player-founded companies currently known (registered from server data each run/poll). */
+export const PLAYER_COMPANIES: CompanyDef[] = [];
+/** Bumped whenever the player-company set changes (cache key for listedDefs). */
+export const playerCompaniesVersion = { n: 0 };
+
+/** Replace the set of player-founded company definitions. Deterministic: the same rows give the same defs everywhere. */
+export function registerPlayerCompanies(defs: CompanyDef[]) {
+  for (const d of PLAYER_COMPANIES) if (COMPANY_BY_TICKER[d.ticker] === d) delete COMPANY_BY_TICKER[d.ticker];
+  PLAYER_COMPANIES.length = 0;
+  playerCompaniesVersion.n++;
+  for (const d of defs) {
+    if (UNIVERSE_INDEX[d.ticker] !== undefined) continue; // never shadow a listed universe company
+    PLAYER_COMPANIES.push(d);
+    COMPANY_BY_TICKER[d.ticker] = d;
+  }
+}

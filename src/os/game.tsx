@@ -1,4 +1,4 @@
-import { JOT12 } from '../engine/companies';
+import { JOT12, playerCompanyDef, registerPlayerCompanies } from '../engine/companies';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   addPriceAlert, addLimitOrder, cancelLimitOrder, advance, createGame, deserialize, forceEndSeasonForDemo, removePriceAlert, leaderboard as localLeaderboard, localDivision, localProfile, markArticleRead, placeOrder,
@@ -30,6 +30,10 @@ export interface Actions {
   removeAlert(id: string): Promise<void>;
   addLimitOrder(o: { ticker: string; side: 'buy' | 'sell'; kind: 'limit' | 'stop'; qty: number; price: Minor }): Promise<{ ok: boolean; error?: string }>;
   cancelLimitOrder(id: string): Promise<void>;
+  /** Player-founded companies (online only). */
+  foundCompany(c: { name: string; ticker: string; sector: string; industry: string; tagline: string; dividend: string }): Promise<{ ok: boolean; error?: string; ticker?: string }>;
+  companyAction(ticker: string, action: 'launch'): Promise<{ ok: boolean; error?: string; readyInTicks?: number }>;
+  setDividend(ticker: string, policy: string): Promise<{ ok: boolean; error?: string }>;
   /** Friend leagues are online-only. */
   createLeague(name: string): Promise<{ ok: boolean; error?: string; league?: League }>;
   joinLeague(code: string): Promise<{ ok: boolean; error?: string; league?: League }>;
@@ -177,6 +181,9 @@ function LocalProvider({ children, switchMode, intent }: { children: ReactNode; 
     async removeAlert(id) { act((s) => removePriceAlert(s, id)); },
     async addLimitOrder(o) { return act((s, t) => addLimitOrder(s, o, t)); },
     async cancelLimitOrder(id) { act((s) => cancelLimitOrder(s, id)); },
+    async foundCompany() { return { ok: false, error: 'online_only' }; },
+    async companyAction() { return { ok: false, error: 'online_only' }; },
+    async setDividend() { return { ok: false, error: 'online_only' }; },
     async createLeague() { return { ok: false, error: 'online_only' }; },
     async joinLeague() { return { ok: false, error: 'online_only' }; },
     async leaveLeague() { return { ok: false, error: 'online_only' }; },
@@ -287,7 +294,16 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
     bump();
   }, [bump]);
 
+  const refreshPlayerCompanies = useCallback(async () => {
+    const rows = await rpc<NonNullable<GameState['remote']>['playerCompanies']>('jotos_player_companies').catch(() => null);
+    if (!rows) return;
+    registerPlayerCompanies(rows.map((r) => playerCompanyDef(r)));
+    ref.current.remote = { ...(ref.current.remote ?? emptyMirror().remote!), playerCompanies: rows };
+    bump();
+  }, [bump]);
+
   const refreshBoard = useCallback(async () => {
+    refreshPlayerCompanies().catch(() => {});
     const [rows, leagues, awards, allTime] = await Promise.all([rpc<LeaderRow[]>('jotos_leaderboard'), rpc<League[]>('jotos_my_leagues').catch(() => null),
       rpc<SeasonAwards[]>('jotos_awards').catch(() => null), rpc<{ rows: AllTimeRow[]; me: AllTimeRow | null }>('jotos_all_time').catch(() => null)]);
     const division = await rpc<Division | null>('jotos_division').catch(() => undefined);
@@ -437,6 +453,21 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
       if (p?.limitOrders) { p.limitOrders = p.limitOrders.filter((x) => x.id !== id); bump(); }
       await rpc('jotos_cancel_limit_order', { p_id: id });
     },
+    async foundCompany(c) {
+      const r = await rpc<{ ok: boolean; error?: string; ticker?: string }>('jotos_found_company', { p_name: c.name, p_ticker: c.ticker, p_sector: c.sector, p_industry: c.industry, p_tagline: c.tagline, p_dividend: c.dividend });
+      if (r.ok) { await refreshPlayerCompanies(); await refreshMe(); }
+      return r;
+    },
+    async companyAction(ticker, action) {
+      const r = await rpc<{ ok: boolean; error?: string; readyInTicks?: number }>('jotos_company_action', { p_ticker: ticker, p_action: action });
+      if (r.ok) { await refreshPlayerCompanies(); await refreshMe(); }
+      return r;
+    },
+    async setDividend(ticker, policy) {
+      const r = await rpc<{ ok: boolean; error?: string }>('jotos_set_dividend', { p_ticker: ticker, p_policy: policy });
+      if (r.ok) await refreshPlayerCompanies();
+      return r;
+    },
     async createLeague(name) {
       const r = await rpc<{ ok: boolean; error?: string; league?: League }>('jotos_create_league', { p_name: name });
       if (r.ok) await refreshBoard();
@@ -471,7 +502,7 @@ function OnlineProvider({ children, switchMode, intent }: { children: ReactNode;
       if (!viewed.current.includes(ticker)) viewed.current = [ticker, ...viewed.current].slice(0, 20);
       ensureHistory().catch(() => {});
     },
-  }), [refreshMe, refreshBoard, refreshSnapshot, afterTrade, bump, ensureHistory]);
+  }), [refreshMe, refreshBoard, refreshSnapshot, afterTrade, bump, ensureHistory, refreshPlayerCompanies]);
 
   const online = useMemo<OnlineInfo>(() => ({
     status, ready, profileMissing, email, isGuest, error,
