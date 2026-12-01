@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import {
-  CATALOG, CATALOG_BY_ID, CATEGORY_LABELS, fameForNextCopy, formatPenn, penn, ownedCount, playerNetWorth,
-  resaleValue, STORE_ERROR_TEXT, STORES, storeOf, type CatalogItem, type InventoryItem, type ItemCategory, type StoreId,
+  CATALOG_BY_ID, CATEGORY_LABELS, fameForNextCopy, formatPenn, penn, ownedCount, playerNetWorth,
+  resaleValue, STORE_ERROR_TEXT, STORES, storeItems, storeOf, type CatalogItem, type InventoryItem, type ItemCategory, type StoreId,
 } from '../engine';
 import { idemKey, useGame } from '../os/game';
 import { useNav } from '../os/nav';
@@ -60,7 +60,7 @@ function Shop({ store }: { store: StoreId }) {
   const [cat, setCat] = useState<ItemCategory | 'all'>('all');
   const [sel, setSel] = useState<CatalogItem | null>(null);
   const cash = playerNetWorth(state).cash;
-  const inStore = CATALOG.filter((i) => storeOf(i.category) === store).sort((a, b) => a.price - b.price);
+  const inStore = storeItems(store).sort((a, b) => a.price - b.price);
   const items = inStore.filter((i) => cat === 'all' || i.category === cat);
   const cats = [...new Set(inStore.map((i) => i.category))];
   return (
@@ -151,7 +151,7 @@ function Mine({ store }: { store: StoreId }) {
   const p = state.player!;
   const [selling, setSelling] = useState<InventoryItem | null>(null);
   const [key, setKey] = useState(() => idemKey('sell'));
-  const items = store === 'jotazon' ? p.inventory : p.inventory.filter((i) => CATALOG_BY_ID[i.itemId] && storeOf(CATALOG_BY_ID[i.itemId].category) === store);
+  const items = store === 'jotazon' ? p.inventory : p.inventory.filter((i) => CATALOG_BY_ID[i.itemId] && !CATALOG_BY_ID[i.itemId].auctionOnly && storeOf(CATALOG_BY_ID[i.itemId].category) === store);
   const rentPerDay = items.reduce((s2, i) => s2 + Math.floor((i.pricePaid * (CATALOG_BY_ID[i.itemId]?.rentBpsPerDay ?? 0)) / 10_000), 0);
   if (items.length === 0) {
     return <div className="empty">{store === 'jotazon' ? 'Nothing yet. Every tycoon starts somewhere — perhaps with a gold chain?' : `Nothing here yet.`}<br /><br /><button className="btn small" onClick={() => nav.go(`/app/${store}`)}>Go shopping</button></div>;

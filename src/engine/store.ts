@@ -39,7 +39,7 @@ export function buyItem(state: GameState, itemId: string, key: string, now: numb
   const p = state.player;
   if (!p) return { ok: false, error: 'no_citizen' };
   const item = CATALOG_BY_ID[itemId];
-  if (!item) return { ok: false, error: 'unknown_item' };
+  if (!item || item.auctionOnly) return { ok: false, error: 'unknown_item' };
   if (ownedCount(state, itemId) >= item.maxPerPlayer) return { ok: false, error: 'limit_reached' };
   const acct = cashAccount(p.id);
   if (balanceOf(state.ledger, acct) < item.price) return { ok: false, error: 'insufficient_funds' };

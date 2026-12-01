@@ -24,6 +24,8 @@ export interface CatalogItem {
   slot: EquipSlot;
   /** Key into the original placeholder art set in src/ui/ItemArt.tsx. */
   art: string;
+  /** One-of-a-kind lot sold only at Jotheby's auctions (never in stores); `price` is the reserve. */
+  auctionOnly?: boolean;
   /** Property only: rent paid each market day, in basis points of the price paid. Always < resale haircut over a round. */
   rentBpsPerDay?: number;
 }
@@ -35,6 +37,12 @@ export const STORES: Record<StoreId, { name: string; categories: ItemCategory[] 
   marina: { name: 'Marina', categories: ['yachts'] },
   jotbnb: { name: 'Jotbnb', categories: ['property'] },
 };
+/** Jotheby's rules (mirrored by the server). */
+export const AUCTION = { openLots: 3, durationMs: 24 * 3_600_000, minIncrementBps: 500, antiSnipeMs: 5 * 60_000 } as const;
+export const minNextBid = (current: number | null, reserve: number) => (current == null ? reserve : Math.ceil((current * (10_000 + AUCTION.minIncrementBps)) / 10_000));
+
+/** Items a store sells (auction lots are excluded). */
+export const storeItems = (store: StoreId) => CATALOG.filter((i) => !i.auctionOnly && storeOf(i.category) === store);
 export const storeOf = (c: ItemCategory): StoreId => (Object.keys(STORES) as StoreId[]).find((k) => STORES[k].categories.includes(c)) ?? 'jotazon';
 
 export const CATEGORY_LABELS: Record<ItemCategory, string> = {
@@ -107,6 +115,23 @@ export const CATALOG: CatalogItem[] = [
   item({ id: 'itm_lighthouse', name: 'Lighthouse Retreat', category: 'property', description: 'Converted, heated, and still technically warning ships.', price: penn(850_000), fame: 520, resaleBps: 8500, rarity: 'rare', maxPerPlayer: 1, slot: 'home', art: 'castle', rentBpsPerDay: 30 }),
   item({ id: 'itm_mansion', name: 'Marble Mansion', category: 'property', description: 'Forty rooms, sixty columns, one butler per column.', price: penn(3_500_000), fame: 1800, resaleBps: 8400, rarity: 'rare', maxPerPlayer: 1, slot: 'home', art: 'castle', rentBpsPerDay: 34 }),
   item({ id: 'itm_airshiphotel', name: 'Airship Hotel', category: 'property', description: 'A boutique hotel moored above the skyline. Guests pay extra for "down".', price: penn(12_000_000), fame: 5200, resaleBps: 8200, rarity: 'legendary', maxPerPlayer: 1, slot: 'home', art: 'island', rentBpsPerDay: 40 }),
+  // ---- Jotheby's auction lots (one of a kind; never sold in stores)
+  item({ id: 'lot_monocle', name: "The Founder's Monocle", category: 'absurd', description: "Worn by the first President of Jottonia, who could see a bargain from forty paces.", price: penn(50_000), fame: 180, resaleBps: 5000, rarity: 'common', maxPerPlayer: 1, slot: null, art: 'star', auctionOnly: true }),
+  item({ id: 'lot_banknote', name: 'First Spenn Banknote', category: 'art', description: "Serial number 000001, signed by three Treasury ministers and one confused intern.", price: penn(80_000), fame: 260, resaleBps: 5000, rarity: 'uncommon', maxPerPlayer: 1, slot: null, art: 'painting', auctionOnly: true }),
+  item({ id: 'lot_lionhead', name: 'Golden Lion Doorknocker', category: 'absurd', description: "Removed from the old Capitol during renovations. Knocks with authority.", price: penn(120_000), fame: 380, resaleBps: 5000, rarity: 'uncommon', maxPerPlayer: 1, slot: null, art: 'bull', auctionOnly: true }),
+  item({ id: 'lot_meteor', name: 'Meteorite Paperweight', category: 'absurd', description: "Fell on Penn Street in 1987 and immediately raised the property values.", price: penn(160_000), fame: 500, resaleBps: 5000, rarity: 'uncommon', maxPerPlayer: 1, slot: null, art: 'moon', auctionOnly: true }),
+  item({ id: 'lot_quill', name: 'The Constitution Quill', category: 'art', description: "Used to sign the Investor's Charter. Still faintly smells of ambition.", price: penn(220_000), fame: 650, resaleBps: 5000, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'painting', auctionOnly: true }),
+  item({ id: 'lot_tiara', name: 'Duchess of Gilt Tiara', category: 'jewelry', description: "Four hundred diamonds and one tasteful sapphire, for contrast.", price: penn(300_000), fame: 820, resaleBps: 5000, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'tiara', auctionOnly: true }),
+  item({ id: 'lot_crownjewel', name: 'The Harbour Pearl', category: 'jewelry', description: "Recovered from a sunken treasure galleon by a very determined diver.", price: penn(400_000), fame: 1000, resaleBps: 5000, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'chain', auctionOnly: true }),
+  item({ id: 'lot_portrait', name: 'Portrait of the First Banker', category: 'art', description: "Oil on canvas. The eyes follow your portfolio around the room.", price: penn(500_000), fame: 1200, resaleBps: 5000, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'painting', auctionOnly: true }),
+  item({ id: 'lot_globe', name: 'Solid-Gold Desk Globe', category: 'furniture', description: "Accurate to 1900, when the world was mostly gold-coloured anyway.", price: penn(650_000), fame: 1500, resaleBps: 5000, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'star', auctionOnly: true }),
+  item({ id: 'lot_throne', name: "The Senate Speaker's Chair", category: 'furniture', description: "Upholstered in velvet, gavel holster included.", price: penn(800_000), fame: 1800, resaleBps: 5000, rarity: 'rare', maxPerPlayer: 1, slot: null, art: 'throne', auctionOnly: true }),
+  item({ id: 'lot_clock', name: 'Exchange Opening Bell', category: 'absurd', description: "Rang every trading day for a century. Now rings when you check your net worth.", price: penn(1_000_000), fame: 2200, resaleBps: 5000, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'chandelier', auctionOnly: true }),
+  item({ id: 'lot_statue', name: 'Bronze Bull of Penn Street (maquette)', category: 'art', description: "The sculptor's first model of the famous bull, with a slightly smugger expression.", price: penn(1_300_000), fame: 2700, resaleBps: 5000, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'bull', auctionOnly: true }),
+  item({ id: 'lot_egg', name: 'Jewelled Gold Egg', category: 'jewelry', description: "Opens to reveal a smaller egg, which opens to reveal a share certificate.", price: penn(1_600_000), fame: 3200, resaleBps: 5000, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'star', auctionOnly: true }),
+  item({ id: 'lot_car', name: 'Presidential Parade Roadster', category: 'vehicles', description: "Carried four presidents and one very lucky parade float judge.", price: penn(2_000_000), fame: 3800, resaleBps: 5000, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'car', auctionOnly: true }),
+  item({ id: 'lot_map', name: 'Treasure Map of the Gold Coast', category: 'art', description: "Allegedly genuine. The X has been redrawn several times.", price: penn(2_500_000), fame: 4500, resaleBps: 5000, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'painting', auctionOnly: true }),
+  item({ id: 'lot_crown', name: 'Crown of the Republic', category: 'jewelry', description: "Never worn — Jottonia has never had a king — but very much wanted.", price: penn(3_500_000), fame: 6000, resaleBps: 5000, rarity: 'legendary', maxPerPlayer: 1, slot: null, art: 'tiara', auctionOnly: true }),
 ];
 
 export const CATALOG_BY_ID: Record<string, CatalogItem> = Object.fromEntries(CATALOG.map((i) => [i.id, i]));

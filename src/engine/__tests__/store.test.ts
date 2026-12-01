@@ -11,7 +11,7 @@ describe('Jotazon store and fame', () => {
       expect(it.resaleBps).toBeGreaterThanOrEqual(0);
       expect(Number.isSafeInteger(it.price)).toBe(true);
     }
-    expect(CATALOG.length).toBe(56);
+    expect(CATALOG.length).toBe(72);
     expect(new Set(CATALOG.map((i) => i.id)).size).toBe(CATALOG.length);
   });
 
